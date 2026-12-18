@@ -1,0 +1,20 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+#
+# Free web instance (512 MB), Docker runtime, built from this repo's Dockerfile.
+# Free instances spin down after 15 minutes without traffic and cold-start in ~1 min;
+# 750 instance hours per workspace per month.
+#
+# To use: Render Dashboard → New → Blueprint → pick AAH20/Apex_ISR on branch main.
+services:
+  - type: web
+    name: apex-isr
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    plan: free
+    region: frankfurt
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHONUNBUFFERED
+        value: "1"
