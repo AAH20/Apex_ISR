@@ -76,6 +76,7 @@ def get_info() -> dict[str, Any]:
                 "entity_resolution",
                 "dissemination",
                 "threat",
+                "cot",
             ],
         },
         "capabilities": [

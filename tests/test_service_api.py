@@ -160,6 +160,8 @@ class TestServiceFunctions:
         assert info["version"] == __version__
         assert info["license"] == "AGPL-3.0"
         assert any("SGP4" in item for item in info["capabilities"])
+        assert any("Cursor-on-Target" in item for item in info["capabilities"])
+        assert "cot" in info["modules"]["isr"]
         assert any("STANAG" in item for item in info["not_implemented"])
 
 
