@@ -126,6 +126,27 @@ TOOLS: list[dict[str, Any]] = [
             "required": ["observations"],
         },
     },
+    {
+        "name": "isr_to_cot",
+        "description": "Encode a track as a Cursor-on-Target (CoT) v2.0 XML event.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "uid": {"type": "string", "description": "Unique event identifier"},
+                "lat": {"type": "number", "description": "Latitude in degrees [-90, 90]"},
+                "lon": {"type": "number", "description": "Longitude in degrees [-180, 180]"},
+                "hae": {"type": "number", "description": "Height above ellipsoid (m)"},
+                "cot_type": {"type": "string", "description": "CoT type code (default a-u-G)"},
+                "time": {"type": "string", "description": "ISO-8601 event time"},
+                "stale_seconds": {"type": "number", "description": "Seconds until stale (default 120)"},
+                "callsign": {"type": "string"},
+                "speed": {"type": "number"},
+                "course": {"type": "number"},
+                "remarks": {"type": "string"},
+            },
+            "required": ["uid", "lat", "lon"],
+        },
+    },
 ]
 
 
@@ -161,6 +182,22 @@ def _tool_resolve_entities(args: dict[str, Any]) -> dict[str, Any]:
     return service.resolve_entities(args["observations"])
 
 
+def _tool_to_cot(args: dict[str, Any]) -> dict[str, Any]:
+    return service.format_cot(
+        args["uid"],
+        args["lat"],
+        args["lon"],
+        args.get("hae", 0.0),
+        cot_type=args.get("cot_type", "a-u-G"),
+        time=args.get("time"),
+        stale_seconds=args.get("stale_seconds", 120.0),
+        callsign=args.get("callsign"),
+        speed=args.get("speed"),
+        course=args.get("course"),
+        remarks=args.get("remarks"),
+    )
+
+
 TOOL_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "isr_parse_tle": _tool_parse_tle,
     "isr_propagate": _tool_propagate,
@@ -168,6 +205,7 @@ TOOL_HANDLERS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
     "isr_screen_tles": _tool_screen_tles,
     "isr_assess_threat": _tool_assess_threat,
     "isr_resolve_entities": _tool_resolve_entities,
+    "isr_to_cot": _tool_to_cot,
 }
 
 

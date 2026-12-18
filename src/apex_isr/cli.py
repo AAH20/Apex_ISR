@@ -71,6 +71,16 @@ def _build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("mcp", help="Run the MCP stdio server")
     subparsers.add_parser("info", help="Print service capabilities as JSON")
 
+    cot = subparsers.add_parser("cot", help="Encode a track as Cursor-on-Target (CoT) XML")
+    cot.add_argument("--uid", required=True)
+    cot.add_argument("--lat", type=float, required=True)
+    cot.add_argument("--lon", type=float, required=True)
+    cot.add_argument("--hae", type=float, default=0.0)
+    cot.add_argument("--type", dest="cot_type", default="a-u-G")
+    cot.add_argument("--callsign")
+    cot.add_argument("--stale-seconds", type=float, default=120.0)
+    cot.add_argument("--remarks")
+
     parse = subparsers.add_parser("parse", help="Parse a TLE and print JSON")
     parse.add_argument("tle", help="Path to a TLE file, or literal TLE lines separated by newlines")
 
@@ -117,6 +127,24 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "info":
         print(json.dumps(service.get_info(), indent=2))
+        return 0
+
+    if args.command == "cot":
+        try:
+            result = service.format_cot(
+                args.uid,
+                args.lat,
+                args.lon,
+                args.hae,
+                cot_type=args.cot_type,
+                callsign=args.callsign,
+                stale_seconds=args.stale_seconds,
+                remarks=args.remarks,
+            )
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        print(result["cot_xml"])
         return 0
 
     if args.command in {"parse", "propagate", "screen"}:

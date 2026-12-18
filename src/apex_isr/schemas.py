@@ -81,3 +81,19 @@ class ResolveIn(BaseModel):
     """Cross-INT entity resolution request."""
 
     observations: list[ObservationIn] = Field(min_length=1)
+
+
+class CoTIn(BaseModel):
+    """Cursor-on-Target (CoT) event encoding request."""
+
+    uid: str = Field(min_length=1, description="Unique event identifier")
+    lat: float = Field(ge=-90.0, le=90.0, description="Latitude in degrees")
+    lon: float = Field(ge=-180.0, le=180.0, description="Longitude in degrees")
+    hae: float = Field(default=0.0, description="Height above ellipsoid (m)")
+    cot_type: str = Field(default="a-u-G", description="CoT type code")
+    time: str | None = Field(default=None, description="ISO-8601 event time (default: now UTC)")
+    stale_seconds: float = Field(default=120.0, ge=0.0, description="Seconds until the event is stale")
+    callsign: str | None = Field(default=None, description="Contact callsign")
+    speed: float | None = Field(default=None, description="Speed in m/s")
+    course: float | None = Field(default=None, description="Course in degrees")
+    remarks: str | None = Field(default=None, description="Free-text remarks")

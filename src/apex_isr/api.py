@@ -18,6 +18,7 @@ from fusion.sgp4 import SGP4Error
 from . import __version__, service
 from .schemas import (
     ConjunctionIn,
+    CoTIn,
     PropagateIn,
     ResolveIn,
     ScreenIn,
@@ -106,3 +107,9 @@ def entities_resolve(payload: ResolveIn) -> dict[str, Any]:
         service.resolve_entities,
         [observation.model_dump() for observation in payload.observations],
     )
+
+
+@app.post("/v1/format/cot")
+def format_cot(payload: CoTIn) -> dict[str, Any]:
+    """Encode a track as a Cursor-on-Target (CoT) v2.0 XML event."""
+    return _run(service.format_cot, **payload.model_dump())

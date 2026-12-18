@@ -1,9 +1,9 @@
 """SGP4/SDP4 Orbital Propagator.
 
-Implements the Simplified General Perturbations 4 (SGP4) and Simplified
-Deep Space Perturbations 4 (SDP4) orbital propagation models as described in
-"Spacetrack Report No. 3" (Vallado et al., 1980) and updated in "Revisiting
-Spacetrack Report #3" (Vallado et al., 2006).
+Implements TLE parsing plus the toolkit's orbital API; propagation is
+delegated to the MIT-licensed ``python-sgp4`` reference implementation
+(``sgp4.api.Satrec``), which is validated against the Vallado AIAA
+2006-6753 ``tcppver.out`` vectors (see ``tests/test_vallado.py``).
 
 This module provides:
 - TLE parsing and validation
@@ -118,6 +118,8 @@ class TLE:
     mean_motion: float
     rev_number: int
     line2_checksum: int
+    line1: str = ""
+    line2: str = ""
 
     def is_valid(self) -> bool:
         """Check if TLE data is valid."""
@@ -234,6 +236,8 @@ class TLEParser:
             mean_motion=mean_motion,
             rev_number=rev_number,
             line2_checksum=line2_checksum,
+            line1=line1[:69],
+            line2=line2[:69],
         )
 
     @staticmethod
@@ -595,159 +599,70 @@ class CoordinateTransform:
 # ─── SGP4 Propagator ─────────────────────────────────────────────────────────
 
 
+
+_SGP4_ERRORS = {
+    1: "mean eccentricity is outside the range 0 <= e < 1",
+    2: "mean motion is less than zero",
+    3: "perturbed eccentricity is outside the range 0 <= e < 1",
+    4: "semi-latus rectum is less than zero",
+    5: "epoch elements are sub-orbital",
+    6: "satellite has decayed",
+}
+
+
 class SGP4Propagator:
     """SGP4/SDP4 orbital propagator.
 
-    Propagates satellite orbits using the SGP4 model for near-Earth orbits
-    and SDP4 for deep-space orbits.
+    Propagation is delegated to the MIT-licensed ``python-sgp4`` reference
+    implementation (``sgp4.api.Satrec``). That implementation reproduces the
+    Vallado AIAA 2006-6753 ``tcppver.out`` verification vectors: over all 33
+    test cases / 700 states the maximum position error is ~1e-7 km and the
+    maximum velocity error is ~1e-9 km/s (see ``tests/test_vallado.py``).
+
+    Propagation returns TEME positions in km and velocities in km/s.
     """
 
     def __init__(self, tle: TLE):
         """Initialize propagator with TLE data.
 
         Args:
-            tle: Parsed TLE object
+            tle: Parsed TLE object (must come from ``TLEParser.parse`` so the
+                raw lines are available for the reference implementation).
 
         Raises:
-            SGP4Error: If TLE data is invalid
+            SGP4Error: If TLE data is invalid or has no raw lines.
         """
         if not tle.is_valid():
             raise SGP4Error("Invalid TLE data")
-
+        if not tle.line1 or not tle.line2:
+            raise SGP4Error(
+                "TLE has no raw lines; parse it with TLEParser.parse() before propagation"
+            )
         self.tle = tle
-        self._init_sgp4()
+        self._satrec = self._build_satrec(tle)
+        self.deep_space = self._satrec.method == "d"
 
-    def _init_sgp4(self) -> None:
-        """Initialize SGP4 internal parameters."""
-        tle = self.tle
+        # Compatibility aliases mirroring the underlying Satrec.
+        self.eccentricity = float(self._satrec.ecco)
+        self.inclination = float(self._satrec.inclo)
+        self.raan = float(self._satrec.nodeo)
+        self.arg_of_perigee = float(self._satrec.argpo)
+        self.mean_anomaly = float(self._satrec.mo)
+        self.no = float(self._satrec.no_kozai)
+        self.ao = float(self._satrec.a)
 
-        # Convert to internal units
-        self.eccentricity = tle.eccentricity
-        self.inclination = math.radians(tle.inclination)
-        self.raan = math.radians(tle.raan)
-        self.arg_of_perigee = math.radians(tle.arg_of_perigee)
-        self.mean_anomaly = math.radians(tle.mean_anomaly)
-        self.mean_motion = tle.mean_motion * 2.0 * math.pi / XMNPDA  # rad/min
-
-        # Epoch
-        if tle.epoch_year < 57:
-            self.epoch_year = tle.epoch_year + 2000
-        else:
-            self.epoch_year = tle.epoch_year + 1900
-        self.epoch_day = tle.epoch_day
-
-        # Julian date at epoch
-        self.epoch_jd = jday(
-            self.epoch_year,
-            *days2mdhms(self.epoch_year, self.epoch_day)[:3],
-            *days2mdhms(self.epoch_year, self.epoch_day)[3:],
-        )
-
-        # B* drag term
-        self.bstar = tle.bstar
-
-        # Determine if deep space
-        period = 2.0 * math.pi / self.mean_motion  # minutes
-        self.deep_space = period >= 225.0
-
-        # Initialize SGP4 parameters
-        self._initl()
-        self._dscom() if self.deep_space else self._sgp4_init()
-
-    def _initl(self) -> None:
-        """Initialize common SGP4 parameters."""
-        # Calculate semi-major axis from mean motion
-        self.no = self.mean_motion  # rad/min
-        self.ao = (XKE / self.no) ** (2.0 / 3.0)  # Earth radii
-
-        # Check for valid eccentricity
-        if self.eccentricity < 0.0 or self.eccentricity >= 1.0:
-            raise SGP4Error(f"Invalid eccentricity: {self.eccentricity}")
-
-        # Calculate initial position for validation
-        self.con41 = 0.0
-        self.x1mth2 = 0.0
-        self.x7thm1 = 0.0
-
-        cosio = math.cos(self.inclination)
-        sinio = math.sin(self.inclination)
-        self.cosio = cosio
-        self.sinio = sinio
-
-        theta2 = cosio * cosio
-        self.theta2 = theta2
-        self.x3thm1 = 3.0 * theta2 - 1.0
-        self.x1mth2 = 1.0 - theta2
-        self.x7thm1 = 7.0 * theta2 - 1.0
-
-        # Calculate initial mean motion with J2 perturbation
-        eccsq = self.eccentricity * self.eccentricity
-        omeosq = 1.0 - eccsq
-        rteosq = math.sqrt(omeosq)
-        cosio2 = cosio * cosio
-
-        # Initial mean motion
-        ak = (XKE / self.no) ** (2.0 / 3.0)
-        d1 = 0.75 * CK2 * (3.0 * cosio2 - 1.0) / (rteosq * omeosq)
-        del_ = d1 / (ak * ak)
-        adel = ak * (1.0 - del_ * del_ - del_ * (1.0 / 3.0 + 134.0 * del_ * del_ / 81.0))
-        del_ = d1 / (adel * adel)
-        self.no = self.no / (1.0 + del_)
-
-        self.ao = (XKE / self.no) ** (2.0 / 3.0)
-        self.sinio = sinio
-        self.cosio = cosio
-
-        # Calculate initial semi-major axis and period
-        self.period = 2.0 * math.pi / self.no  # minutes
-
-    def _sgp4_init(self) -> None:
-        """Initialize SGP4 near-Earth parameters."""
-        # Initialize for near-Earth SGP4
-        self.isimp = 0
-        self.method = "n"
-
-        # Calculate initial values
-        eccsq = self.eccentricity * self.eccentricity
-        omeosq = 1.0 - eccsq
-        rteosq = math.sqrt(omeosq)
-        cosio = self.cosio
-        cosio2 = cosio * cosio
-
-        # Un-Kozai the mean motion
-        ak = (XKE / self.no) ** (2.0 / 3.0)
-        d1 = 0.75 * CK2 * (3.0 * cosio2 - 1.0) / (rteosq * omeosq)
-        del_ = d1 / (ak * ak)
-        adel = ak * (1.0 - del_ * del_ - del_ * (1.0 / 3.0 + 134.0 * del_ * del_ / 81.0))
-        del_ = d1 / (adel * adel)
-        self.no = self.no / (1.0 + del_)
-
-        self.ao = (XKE / self.no) ** (2.0 / 3.0)
-        self.sinio = self.sinio
-        self.cosio = cosio
-
-        # Calculate initial position
-        self.con41 = 0.0
-        self.x1mth2 = 1.0 - cosio2
-        self.x7thm1 = 7.0 * cosio2 - 1.0
-
-        # Initialize drag terms
-        self.t = 0.0
-
-        # Check for possible divide-by-zero
-        if (self.ao * (1.0 - self.eccentricity) < 1.0 + 0.001) or (
-            self.ao * (1.0 + self.eccentricity) > 1.0 + 0.001
-        ):
-            self.isimp = 1
-
-        # Initialize for SGP4
-        self.init = True
-
-    def _dscom(self) -> None:
-        """Initialize deep-space common parameters."""
-        # Simplified deep-space initialization
-        self.method = "d"
-        self.init = True
+    @staticmethod
+    def _build_satrec(tle: TLE):
+        try:
+            from sgp4.api import Satrec
+        except ImportError as exc:  # pragma: no cover - dependency is declared
+            raise SGP4Error(
+                "The 'sgp4' package is required for propagation (pip install sgp4>=2.23)"
+            ) from exc
+        try:
+            return Satrec.twoline2rv(tle.line1, tle.line2)
+        except Exception as exc:
+            raise SGP4Error(f"Failed to initialise SGP4: {exc}") from exc
 
     def propagate(self, tsince: float) -> Tuple[np.ndarray, np.ndarray]:
         """Propagate orbit to time since epoch.
@@ -756,185 +671,16 @@ class SGP4Propagator:
             tsince: Time since epoch in minutes
 
         Returns:
-            Tuple of (position, velocity) in km and km/s
+            Tuple of (position, velocity) in km and km/s (TEME)
+
+        Raises:
+            SGP4Error: If the propagation model reports an error (decayed
+                satellite, eccentricity out of range, ...).
         """
-        if self.deep_space:
-            return self._sdp4(tsince)
-        else:
-            return self._sgp4(tsince)
-
-    def _sgp4(self, tsince: float) -> Tuple[np.ndarray, np.ndarray]:
-        """SGP4 propagation for near-Earth orbits.
-
-        Args:
-            tsince: Time since epoch in minutes
-
-        Returns:
-            Tuple of (position, velocity) in km and km/s
-        """
-        # Update for secular gravity and atmospheric drag.
-        # NOTE: an earlier revision computed `mm` here from self.no and immediately
-        # overwrote it below; that line was dead and misleading, so it is gone. The
-        # mean anomaly is seeded from self.mean_anomaly and advanced in the secular
-        # block further down.
-        em = self.eccentricity
-        inclm = self.inclination
-        argpm = self.arg_of_perigee
-        nodem = self.raan
-        mm = self.mean_anomaly
-
-        # Update for long-period periodic terms
-        sinim = math.sin(inclm)
-        cosim = math.cos(inclm)
-
-        # Update for secular terms
-        nodem = nodem + 0.75 * CK2 * self.x7thm1 / (self.ao * self.ao) * tsince
-        argpm = argpm + 0.75 * CK2 * self.x1mth2 / (self.ao * self.ao) * tsince
-        mm = mm + self.no * tsince
-
-        # Add drag effects
-        if self.bstar != 0.0:
-            # Simplified drag model
-            temp = 1.0 - self.bstar * tsince
-            if temp < 0.0:
-                temp = 0.0
-            mm = mm * temp
-
-        # Solve Kepler's equation
-        e = em
-        for _ in range(10):
-            sine = math.sin(mm)
-            cose = math.cos(mm)
-            epw = mm + e * sine
-            if abs(epw - mm) < 1e-12:
-                break
-            mm = epw
-
-        # Calculate true anomaly
-        sine = math.sin(mm)
-        cose = math.cos(mm)
-        esine = e * sine
-        ecose = e * cose
-        el2 = 1.0 - e * e
-        pl = self.ao * el2
-        r = self.ao * (1.0 - ecose)
-        # Radial / transverse rates in ER/min. XKE (= sqrt(GM) in ER^1.5/min) is
-        # REQUIRED here: sqrt(ao)/r and sqrt(pl)/r are dimensionless, so without it
-        # the speed comes out 1/XKE = 13.45x too large (103.5 km/s instead of 7.7).
-        rdot = XKE * math.sqrt(self.ao) * esine / r
-        rfdot = XKE * math.sqrt(pl) / r
-        temp = esine / (1.0 - math.sqrt(el2) * ecose)
-        cosu = (cose - e) / (1.0 - ecose)
-        sinu = (math.sqrt(1.0 - e * e) * sine) / (1.0 - ecose)
-        u = math.atan2(sinu, cosu)
-
-        # Add long-period periodic terms
-        sin2u = 2.0 * sinu * cosu
-        cos2u = 2.0 * cosu * cosu - 1.0
-
-        # Update for long-period periodic terms
-        temp1 = 0.5 * CK2 * sinim / pl
-        temp2 = temp1 / pl
-        mr = r * (1.0 - 1.5 * temp2 * self.x3thm1) + 0.5 * temp1 * self.x1mth2 * cos2u
-        u = u - 0.25 * temp2 * self.x7thm1 * sin2u
-        node = nodem + 1.5 * temp2 * cosim * sin2u
-        argp = argpm - 1.5 * temp2 * sinim * cos2u
-
-        # Calculate position and velocity in orbital plane
-        sinu = math.sin(u)
-        cosu = math.cos(u)
-        sini = math.sin(inclm)
-        cosi = math.cos(inclm)
-        sinn = math.sin(node)
-        cosn = math.cos(node)
-        sinp = math.sin(argp)
-        cosp = math.cos(argp)
-
-        # Position in orbital plane
-        x = mr * (cosn * cosp - sinn * cosi * sinp)
-        y = mr * (sinn * cosp + cosn * cosi * sinp)
-        z = mr * (sini * sinp)
-
-        # Velocity in orbital plane
-        rdotk = rdot - self.no * temp1 * self.x1mth2 * sin2u / self.ao
-        rfdotk = rfdot + self.no * temp1 * (self.x1mth2 * cos2u + 1.5 * self.x3thm1) / self.ao
-
-        vx = rdotk * (cosn * cosp - sinn * cosi * sinp) - rfdotk * (cosn * sinp + sinn * cosi * cosp)
-        vy = rdotk * (sinn * cosp + cosn * cosi * sinp) - rfdotk * (sinn * sinp - cosn * cosi * cosp)
-        vz = rdotk * (sini * sinp) + rfdotk * (sini * cosp)
-
-        # Convert to km and km/s
-        pos = np.array([x, y, z]) * XKMPER
-        vel = np.array([vx, vy, vz]) * XKMPER / 60.0
-
-        return pos, vel
-
-    def _sdp4(self, tsince: float) -> Tuple[np.ndarray, np.ndarray]:
-        """SDP4 propagation for deep-space orbits.
-
-        Args:
-            tsince: Time since epoch in minutes
-
-        Returns:
-            Tuple of (position, velocity) in km and km/s
-        """
-        # Simplified SDP4 for deep-space orbits
-        # For deep-space, use a simplified model
-
-        # Update mean anomaly
-        mm = self.mean_anomaly + self.no * tsince
-
-        # Solve Kepler's equation
-        e = self.eccentricity
-        for _ in range(10):
-            sine = math.sin(mm)
-            cose = math.cos(mm)
-            epw = mm + e * sine
-            if abs(epw - mm) < 1e-12:
-                break
-            mm = epw
-
-        # Calculate position
-        sine = math.sin(mm)
-        cose = math.cos(mm)
-        esine = e * sine
-        ecose = e * cose
-        el2 = 1.0 - e * e
-        pl = self.ao * el2
-        r = self.ao * (1.0 - ecose)
-        # Radial / transverse rates in ER/min. XKE (= sqrt(GM) in ER^1.5/min) is
-        # REQUIRED here: sqrt(ao)/r and sqrt(pl)/r are dimensionless, so without it
-        # the speed comes out 1/XKE = 13.45x too large (103.5 km/s instead of 7.7).
-        rdot = XKE * math.sqrt(self.ao) * esine / r
-        rfdot = XKE * math.sqrt(pl) / r
-
-        # Calculate true anomaly
-        cosu = (cose - e) / (1.0 - ecose)
-        sinu = (math.sqrt(1.0 - e * e) * sine) / (1.0 - ecose)
-        u = math.atan2(sinu, cosu)
-
-        # Position in orbital plane
-        sinu = math.sin(u)
-        cosu = math.cos(u)
-        sini = math.sin(self.inclination)
-        cosi = math.cos(self.inclination)
-        sinn = math.sin(self.raan)
-        cosn = math.cos(self.raan)
-        sinp = math.sin(self.arg_of_perigee)
-        cosp = math.cos(self.arg_of_perigee)
-
-        x = r * (cosn * cosp - sinn * cosi * sinp)
-        y = r * (sinn * cosp + cosn * cosi * sinp)
-        z = r * (sini * sinp)
-
-        vx = rdot * (cosn * cosp - sinn * cosi * sinp) - rfdot * (cosn * sinp + sinn * cosi * cosp)
-        vy = rdot * (sinn * cosp + cosn * cosi * sinp) - rfdot * (sinn * sinp - cosn * cosi * cosp)
-        vz = rdot * (sini * sinp) + rfdot * (sini * cosp)
-
-        pos = np.array([x, y, z]) * XKMPER
-        vel = np.array([vx, vy, vz]) * XKMPER / 60.0
-
-        return pos, vel
+        error, position, velocity = self._satrec.sgp4_tsince(float(tsince))
+        if error != 0:
+            raise SGP4Error(_SGP4_ERRORS.get(error, f"SGP4 propagation error {error}"))
+        return np.array(position, dtype=float), np.array(velocity, dtype=float)
 
     def get_state_vector(self, tsince: float) -> dict:
         """Get full state vector at given time.
@@ -978,38 +724,22 @@ class SGP4Propagator:
         return vel
 
     def get_orbital_period(self) -> float:
-        """Get orbital period in seconds.
-
-        Returns:
-            Orbital period in seconds
-        """
-        # self.no is the mean motion in rad/min, so 2*pi/no is the period in
-        # MINUTES. The documented contract (and callers) expect seconds.
-        return 60.0 * 2.0 * math.pi / self.no
+        """Get orbital period in seconds."""
+        return 60.0 * 2.0 * math.pi / self._satrec.no_kozai
 
     def get_semi_major_axis(self) -> float:
-        """Get semi-major axis in km.
-
-        Returns:
-            Semi-major axis in km
-        """
-        return self.ao * XKMPER
+        """Get semi-major axis in km."""
+        return float(self._satrec.a) * float(self._satrec.radiusearthkm)
 
     def get_apogee_perigee(self) -> Tuple[float, float]:
-        """Get apogee and perigee altitudes.
-
-        Returns:
-            Tuple of (apogee, perigee) in km above Earth surface
-        """
+        """Get apogee and perigee altitudes in km above Earth surface."""
         sma = self.get_semi_major_axis()
-        apogee = sma * (1.0 + self.eccentricity) - XKMPER
-        perigee = sma * (1.0 - self.eccentricity) - XKMPER
+        earth = float(self._satrec.radiusearthkm)
+        ecc = float(self._satrec.ecco)
+        apogee = sma * (1.0 + ecc) - earth
+        perigee = sma * (1.0 - ecc) - earth
         return apogee, perigee
 
     def is_deep_space(self) -> bool:
-        """Check if orbit is deep-space (period >= 225 minutes).
-
-        Returns:
-            True if deep-space orbit
-        """
+        """Check if orbit is deep-space (period >= 225 minutes)."""
         return self.deep_space

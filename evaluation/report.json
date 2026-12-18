@@ -1,0 +1,290 @@
+{
+  "generated_at": "2026-12-18T17:16:02Z",
+  "version": "0.3.0",
+  "params": "evaluation/params.json",
+  "probes": {
+    "tests": {
+      "passed": 566,
+      "exit_code": 0,
+      "coverage": 0.916
+    },
+    "lint": {
+      "available": true,
+      "errors": 0,
+      "sample": []
+    },
+    "accuracy": {
+      "cases": 16,
+      "states": 48,
+      "max_position_error_km": 4.998582880944014e-09,
+      "max_velocity_error_km_s": 4.996967284398579e-10
+    },
+    "standards": {
+      "checks": [
+        {
+          "check": "cot_root_event",
+          "passed": true
+        },
+        {
+          "check": "cot_version_2_0",
+          "passed": true
+        },
+        {
+          "check": "cot_uid",
+          "passed": true
+        },
+        {
+          "check": "cot_time_format",
+          "passed": true
+        },
+        {
+          "check": "cot_stale_offset",
+          "passed": true
+        },
+        {
+          "check": "cot_point_fields",
+          "passed": true
+        },
+        {
+          "check": "cot_contact_callsign",
+          "passed": true
+        },
+        {
+          "check": "cot_track_speed_course",
+          "passed": true
+        },
+        {
+          "check": "cdm_version",
+          "passed": true
+        },
+        {
+          "check": "cdm_header_fields",
+          "passed": true
+        },
+        {
+          "check": "cdm_two_object_segments",
+          "passed": true
+        },
+        {
+          "check": "cdm_object_designators",
+          "passed": true
+        },
+        {
+          "check": "cdm_position_fields",
+          "passed": true
+        },
+        {
+          "check": "cdm_velocity_fields",
+          "passed": true
+        }
+      ],
+      "passed": 14,
+      "total": 14,
+      "score": 1.0
+    },
+    "api_contract": {
+      "checks": [
+        {
+          "check": "openapi_paths",
+          "passed": true
+        },
+        {
+          "check": "health",
+          "passed": true
+        },
+        {
+          "check": "info_not_implemented",
+          "passed": true
+        },
+        {
+          "check": "tle_parse",
+          "passed": true
+        },
+        {
+          "check": "propagate",
+          "passed": true
+        },
+        {
+          "check": "conjunction",
+          "passed": true
+        },
+        {
+          "check": "screen",
+          "passed": true
+        },
+        {
+          "check": "threat_assess",
+          "passed": true
+        },
+        {
+          "check": "entities_resolve",
+          "passed": true
+        },
+        {
+          "check": "format_cot",
+          "passed": true
+        },
+        {
+          "check": "mcp_tools",
+          "passed": true
+        },
+        {
+          "check": "mcp_tools_list",
+          "passed": true
+        }
+      ],
+      "passed": 12,
+      "total": 12,
+      "score": 1.0
+    },
+    "performance": {
+      "checks": [
+        {
+          "name": "tle_parse",
+          "metric": "per_second",
+          "value": 88725.07480103985,
+          "threshold": 10000.0,
+          "passed": true
+        },
+        {
+          "name": "sgp4_propagate_near",
+          "metric": "per_second",
+          "value": 1210797.2602927433,
+          "threshold": 5000.0,
+          "passed": true
+        },
+        {
+          "name": "sgp4_propagate_deep",
+          "metric": "per_second",
+          "value": 970516.5796578464,
+          "threshold": 5000.0,
+          "passed": true
+        },
+        {
+          "name": "conjunction_from_states",
+          "metric": "per_second",
+          "value": 46153.84543923519,
+          "threshold": 2000.0,
+          "passed": true
+        },
+        {
+          "name": "screen_8sat_24h",
+          "metric": "per_second",
+          "value": 105.22162304833016,
+          "threshold": 5.0,
+          "passed": true
+        },
+        {
+          "name": "threat_assess",
+          "metric": "per_second",
+          "value": 120904.36466531636,
+          "threshold": 5000.0,
+          "passed": true
+        },
+        {
+          "name": "track_process_detection",
+          "metric": "per_second",
+          "value": 652819.6652728696,
+          "threshold": 5000.0,
+          "passed": true
+        },
+        {
+          "name": "api_health",
+          "metric": "p95_ms",
+          "value": 1.1326250023557805,
+          "threshold": 25.0,
+          "passed": true
+        },
+        {
+          "name": "api_propagate",
+          "metric": "p95_ms",
+          "value": 1.1326250023557805,
+          "threshold": 50.0,
+          "passed": true
+        }
+      ],
+      "passed": 9,
+      "total": 9,
+      "score": 1.0,
+      "environment": {
+        "python": "3.12.10",
+        "platform": "macOS-27.0.1-arm64-arm-64bit",
+        "processor": "arm",
+        "cpu_count": null,
+        "numpy": "2.5.3",
+        "sgp4": "2.27"
+      }
+    },
+    "evolution": {
+      "baseline_fitness": -0.4,
+      "best_fitness": 0.717045,
+      "improvement": 1.117045,
+      "baseline_metrics": {
+        "correct_targets": 0,
+        "false_confirmed": 4,
+        "confirmed_tracks": 4,
+        "total_tracks": 4,
+        "fragmentation": 1.0
+      },
+      "best_metrics": {
+        "correct_targets": 4,
+        "false_confirmed": 3,
+        "confirmed_tracks": 7,
+        "total_tracks": 11,
+        "fragmentation": 0.6364
+      },
+      "best_genome": {
+        "gating_threshold": 13.932938,
+        "m_of_n": 4,
+        "max_misses": 2,
+        "min_quality_score": 0.027606,
+        "quality_decay": 0.932671
+      },
+      "generations": 16
+    }
+  },
+  "scoring": {
+    "weights": {
+      "tests": 0.15,
+      "coverage": 0.1,
+      "lint": 0.05,
+      "accuracy": 0.2,
+      "standards": 0.15,
+      "api_contract": 0.15,
+      "performance": 0.1,
+      "evolution": 0.1
+    },
+    "scores": {
+      "tests": 1.0,
+      "coverage": 1.0,
+      "lint": 1.0,
+      "accuracy": 1.0,
+      "standards": 1.0,
+      "api_contract": 1.0,
+      "performance": 1.0,
+      "evolution": 1.0
+    },
+    "weighted": {
+      "tests": 0.15,
+      "coverage": 0.1,
+      "lint": 0.05,
+      "accuracy": 0.2,
+      "standards": 0.15,
+      "api_contract": 0.15,
+      "performance": 0.1,
+      "evolution": 0.1
+    },
+    "evidence": {
+      "tests": "566 passed, exit 0; target \u2265 550",
+      "coverage": "91.60% line coverage; target \u2265 90%",
+      "lint": "0 ruff errors; target \u2264 0",
+      "accuracy": "max |\u0394r| = 5.00e-09 km, max |\u0394v| = 5.00e-10 km/s over 48 states",
+      "standards": "14/14 CDM/CoT structural checks",
+      "api_contract": "12/12 API/MCP checks",
+      "performance": "9/9 benchmark thresholds met",
+      "evolution": "fitness -0.40 \u2192 0.72 (+1.12) over 16 generations"
+    },
+    "total": 1.0,
+    "grade": "A"
+  }
+}

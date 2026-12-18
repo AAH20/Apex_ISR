@@ -4,7 +4,7 @@ Open sensor-fusion and orbital-analysis toolkit: TLE parsing, SGP4/SDP4 propagat
 conjunction analysis, Kalman filtering, track management, cross-INT entity resolution
 and threat assessment — usable as a Python library, an HTTP API, a CLI and an MCP server.
 
-**524 tests** · **Python 3.10–3.12** · **numpy + FastAPI** · **AGPL-3.0**
+**566 tests** · **Python 3.10–3.12** · **numpy + sgp4 + FastAPI** · **AGPL-3.0**
 
 ---
 
@@ -30,7 +30,7 @@ and threat assessment — usable as a Python library, an HTTP API, a CLI and an 
 |---|---|---|
 | `fusion` | `sgp4.py` | SGP4/SDP4 propagator, TLE parser, TEME/ECI/ECEF/geodetic transforms, Julian-date helpers |
 | `fusion` | `tle_parser.py` | Two-line and three-line TLE parsing, checksum validation, file loading |
-| `fusion` | `conjunction.py` | Closest approach, 1D/2D collision probability, conjunction analysis, CDM generation and CCSDS-style formatting |
+| `fusion` | `conjunction.py` | Closest approach, 1D/2D collision probability, conjunction analysis, CDM generation, CCSDS-style text and CCSDS 508.0-style KVN |
 | `fusion` | `orbital_graph.py` | Orbital proximity graph, clustering and orbital similarity |
 | `fusion` | `ekf.py` | Extended Kalman Filter, Bearing-Only EKF, Range-Bearing EKF |
 | `fusion` | `adaptive_kalman.py` | Adaptive KF (online Q/R adaptation), Robust KF (Huber outlier rejection), Unscented KF |
@@ -40,6 +40,7 @@ and threat assessment — usable as a Python library, an HTTP API, a CLI and an 
 | `isr` | `entity_resolution.py` | Entity resolution across HUMINT, SIGINT, GEOINT, OSINT, MASINT and CYBINT with confidence scoring |
 | `isr` | `dissemination.py` | Product generation, formatting, priority routing, coalition sharing and classification handling |
 | `isr` | `threat.py` | Weighted threat scoring, intent inference, behavior patterns, alert generation |
+| `isr` | `cot.py` | Cursor-on-Target (CoT) v2.0 XML event encoding for TAK-family clients |
 | `apex_isr` | `api.py`, `cli.py`, `mcp_server.py`, `service.py`, `schemas.py` | FastAPI service, `apex-isr` CLI, MCP stdio server and shared service functions |
 
 ## What is not implemented yet
@@ -47,7 +48,7 @@ and threat assessment — usable as a Python library, an HTTP API, a CLI and an 
 This is stated explicitly so nobody plans around capabilities that do not exist:
 
 - Particle filter, IMM, JPDA / MHT / GNN data association
-- STANAG 4607 and Cursor-on-Target (CoT) formatting
+- STANAG 4607 formatting
 - Persistent storage, authentication, multi-tenancy and a graphical user interface
 - INT sources beyond the six listed (there is no FININT module)
 
@@ -65,8 +66,9 @@ pip install -e ".[api,dev]"
 pytest
 ```
 
-Runtime dependency is `numpy`. The `api` extra adds FastAPI and uvicorn; the `dev` extra
-adds pytest, pytest-cov, httpx, ruff, mypy and flake8.
+Runtime dependencies are `numpy` and `sgp4` (the MIT-licensed reference SGP4 implementation,
+used for propagation). The `api` extra adds FastAPI and uvicorn; the `dev` extra adds
+pytest, pytest-cov, httpx, ruff, mypy and flake8.
 
 Both import styles work: `from fusion.sgp4 import ...` (after install or with `src/` on the
 path) and `from src.fusion.sgp4 import ...` (from the repository root).
@@ -89,10 +91,11 @@ Interactive OpenAPI docs at `http://127.0.0.1:8000/docs`.
 | `GET` | `/v1/info` | Version, capabilities, explicit not-implemented list |
 | `POST` | `/v1/tle/parse` | Parse a TLE pair into orbital elements |
 | `POST` | `/v1/propagate` | SGP4/SDP4 propagation at requested times (minutes since epoch) |
-| `POST` | `/v1/conjunction` | Conjunction analysis for two ECI state vectors (m, m/s); returns CDM dict and CCSDS-style text |
+| `POST` | `/v1/conjunction` | Conjunction analysis for two ECI state vectors (m, m/s); returns CDM dict, CCSDS-style text and `cdm_kvn` |
 | `POST` | `/v1/screen` | Pairwise screening of a TLE catalog over a time window |
 | `POST` | `/v1/threat/assess` | Threat score, intent, behavior pattern and alert for a track |
 | `POST` | `/v1/entities/resolve` | Resolve multi-INT observations into entities with confidence |
+| `POST` | `/v1/format/cot` | Encode a track as a Cursor-on-Target (CoT) v2.0 XML event |
 
 Example:
 
@@ -118,6 +121,7 @@ apex-isr info                                  # capability inventory as JSON
 apex-isr parse catalog.tle                     # first TLE in the file
 apex-isr propagate catalog.tle --minutes 0,10,20
 apex-isr screen catalog.tle --window-minutes 1440 --step-minutes 10 --threshold-km 10
+apex-isr cot --uid TRK-1 --lat 30 --lon 31 --callsign EAGLE
 apex-isr serve --port 8000
 apex-isr mcp                                   # MCP stdio server
 ```
@@ -138,6 +142,7 @@ or literal TLE lines separated by newlines. `python -m apex_isr ...` works the s
 | `isr_screen_tles` | `tles[]`, window/step/threshold | Sorted conjunction events |
 | `isr_assess_threat` | `track`, `context` | Threat score, intent, behavior, alert |
 | `isr_resolve_entities` | `observations[]` | Resolved entities with confidence |
+| `isr_to_cot` | `uid`, `lat`, `lon`, optional `hae`/`cot_type`/`time`/`callsign`/… | CoT v2.0 event XML |
 
 ---
 
@@ -216,10 +221,49 @@ flowchart TD
 
 ---
 
+## Validation, benchmarks and evaluation
+
+### SGP4 accuracy — Vallado AIAA 2006-6753
+
+Propagation delegates to the MIT-licensed [`sgp4`](https://pypi.org/project/sgp4/) reference
+implementation. Against the full `tcppver.out` verification set (30 valid TLE cases, 588
+states; three intentionally corrupt-checksum cases correctly rejected):
+
+| Metric | Result |
+|---|---|
+| Max position error | 9.7e-8 km |
+| Max velocity error | 5.0e-10 km/s |
+| States compared | 588 |
+
+Reproduce with `python scripts/validate_vallado.py SGP4-VER.TLE tcppver.out`. A 16-case /
+48-state subset is checked in as `tests/data/vallado_vectors.json` and enforced by
+`tests/test_vallado.py`.
+
+### Benchmarks
+
+`python benchmarks/bench.py --markdown BENCHMARKS.md` writes `BENCHMARKS.md` and
+`benchmarks/results.json` (throughput for parsing, propagation, conjunction, screening,
+tracking, threat and entity resolution; FastAPI latency p50/p95). Numbers are
+machine-specific — rerun on your host.
+
+### Evaluation scorecard
+
+`evaluation/run_evaluation.py` scores eight weighted dimensions — tests, coverage, lint,
+SGP4 accuracy, CoT/CDM standards conformance, API/MCP contract, benchmark thresholds and an
+evolutionary tuning run — reading weights and thresholds from `evaluation/params.json`.
+The latest run scored **1.000 / 1.000 (grade A)**; see `EVALUATION.md` and
+`evaluation/report.json`.
+
+The evolution dimension (`evaluation/evolve.py`) runs a 16-generation genetic search over
+`TrackConfig` on a deterministic crossing-target scenario: fitness improved from −0.40
+(default gate 100 m blends crossing targets) to 0.72 with gate ≈13.9 m, M-of-N 4.
+
+---
+
 ## Test suite
 
-**524 tests** collected across 12 active files (plus `tests/_unimplemented/`, which is
-quarantined via `norecursedirs` and excluded from collection). Coverage is **92%** (line
+**566 tests** collected across 14 active files (plus `tests/_unimplemented/`, which is
+quarantined via `norecursedirs` and excluded from collection). Coverage is **91.6%** (line
 coverage over `src/`, measured with pytest-cov).
 
 | File | Tests |
@@ -236,15 +280,17 @@ coverage over `src/`, measured with pytest-cov).
 | `tests/test_sgp4.py` | 77 |
 | `tests/test_threat.py` | 48 |
 | `tests/test_service_api.py` | 39 |
-| **Total** | **524** |
+| `tests/test_vallado.py` | 17 |
+| `tests/test_cot.py` | 25 |
+| **Total** | **566** |
 
 ```bash
 pytest --cov=src --cov-report=term-missing --cov-fail-under=90
-ruff check src/apex_isr tests/test_service_api.py
+ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py evaluation benchmarks scripts
 ```
 
 CI runs on Python 3.10, 3.11 and 3.12: editable install with `.[api,dev]`, ruff on the service
-layer, advisory flake8, and pytest with a 90% coverage floor.
+layer and evaluation/benchmark code, advisory flake8, and pytest with a 90% coverage floor.
 
 ---
 

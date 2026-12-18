@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any, Optional, Sequence
 
 import numpy as np
 
@@ -353,4 +354,92 @@ def cdm_to_ccsds(cdm: CDM) -> str:
         "EPOCH = " + f"{cdm.epoch:.6f}",
         "END_CDM",
     ]
+    return "\n".join(lines)
+
+
+def _format_cdm_time(value: datetime) -> str:
+    """Format a datetime as a CCSDS-style UTC timestamp (millisecond precision)."""
+    utc = value.astimezone(timezone.utc)
+    return utc.strftime("%Y-%m-%dT%H:%M:%S.") + f"{utc.microsecond // 1000:03d}"
+
+
+def cdm_to_kvn(
+    cdm: CDM,
+    *,
+    epoch: datetime | None = None,
+    creation_date: datetime | None = None,
+    originator: str = "APEX-ISR",
+    message_id: str | None = None,
+    relative_speed: float | None = None,
+    object1_velocity: Sequence[float] | None = None,
+    object2_velocity: Sequence[float] | None = None,
+) -> str:
+    """Render a CDM as a CCSDS 508.0-style KVN message.
+
+    The layout follows the CCSDS CDM KVN structure: a header block followed
+    by one object block per object, separated by ``---`` lines. Fields this
+    toolkit computes are populated (TCA, miss distance, positions and
+    optional velocities); covariance and orbit-determination blocks are
+    omitted, so this is not a fully populated mission-certified CDM.
+
+    Args:
+        cdm: CDM dataclass.
+        epoch: Datetime of the CDM epoch. When supplied, TCA is rendered as
+            an ISO-8601 timestamp (epoch + cdm.tca seconds). When omitted,
+            TCA is rendered as seconds from epoch and flagged by a COMMENT.
+        creation_date: Message creation time (default: now UTC).
+        originator: Originating organisation code.
+        message_id: Message identifier (default: derived from creation time).
+        relative_speed: Relative speed in m/s, emitted when supplied.
+        object1_velocity: Optional velocity vector (m/s) for object 1.
+        object2_velocity: Optional velocity vector (m/s) for object 2.
+
+    Returns:
+        Multi-line CDM KVN string.
+    """
+    created = creation_date or datetime.now(timezone.utc)
+    if created.tzinfo is None:
+        created = created.replace(tzinfo=timezone.utc)
+
+    if epoch is not None:
+        base = epoch if epoch.tzinfo is not None else epoch.replace(tzinfo=timezone.utc)
+        tca_text = _format_cdm_time(base + timedelta(seconds=float(cdm.tca)))
+        tca_comment: str | None = None
+    else:
+        tca_text = f"{float(cdm.tca):.6f}"
+        tca_comment = "TCA is expressed as seconds from epoch (no epoch supplied)"
+
+    if message_id is None:
+        stamp = created.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%S")
+        message_id = f"APEX-ISR-{stamp}-{cdm.object1_id or 'OBJ1'}-{cdm.object2_id or 'OBJ2'}"
+
+    lines = [
+        "CCSDS_CDM_VERS = 1.0",
+        f"CREATION_DATE = {_format_cdm_time(created)}",
+        f"ORIGINATOR = {originator}",
+        f"MESSAGE_ID = {message_id}",
+        f"TCA = {tca_text}",
+        f"MISS_DISTANCE = {float(cdm.miss_distance):.6f} [m]",
+    ]
+    if relative_speed is not None:
+        lines.append(f"RELATIVE_SPEED = {float(relative_speed):.6f} [m/s]")
+    if tca_comment is not None:
+        lines.append(f"COMMENT {tca_comment}")
+    lines.append("COMMENT Optional covariance and orbit-determination blocks are omitted.")
+
+    segments = (
+        (cdm.object1_id, cdm.r1_at_tca, object1_velocity),
+        (cdm.object2_id, cdm.r2_at_tca, object2_velocity),
+    )
+    for index, (object_id, position, velocity) in enumerate(segments, start=1):
+        lines.append("---")
+        lines.append(f"OBJECT = OBJECT{index}")
+        lines.append(f"OBJECT_DESIGNATOR = {object_id or f'OBJECT{index}'}")
+        lines.append("CATALOG_NAME = SATCAT")
+        for axis, value in zip("XYZ", position):
+            lines.append(f"POSITION_{axis} = {float(value):.6f} [m]")
+        if velocity is not None:
+            for axis, value in zip("XYZ", velocity):
+                lines.append(f"VELOCITY_{axis} = {float(value):.6f} [m/s]")
+
     return "\n".join(lines)

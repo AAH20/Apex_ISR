@@ -1,0 +1,44 @@
+{
+  "schema": "apex-isr/evaluation/v1",
+  "description": "Evaluation weights, thresholds and evolutionary search parameters for Apex ISR.",
+  "weights": {
+    "tests": 0.15,
+    "coverage": 0.10,
+    "lint": 0.05,
+    "accuracy": 0.20,
+    "standards": 0.15,
+    "api_contract": 0.15,
+    "performance": 0.10,
+    "evolution": 0.10
+  },
+  "thresholds": {
+    "tests_min_passed": 550,
+    "coverage_min": 0.90,
+    "lint_max_errors": 0,
+    "accuracy_position_km": 1e-05,
+    "accuracy_velocity_km_s": 1e-06,
+    "performance": {
+      "tle_parse": 10000.0,
+      "sgp4_propagate_near": 5000.0,
+      "sgp4_propagate_deep": 5000.0,
+      "conjunction_from_states": 2000.0,
+      "screen_8sat_24h": 5.0,
+      "threat_assess": 5000.0,
+      "track_process_detection": 5000.0,
+      "api_health": 25.0,
+      "api_propagate": 50.0
+    },
+    "evolution_target_improvement": 0.5,
+    "evolution_target_fitness": 0.7
+  },
+  "evolution": {
+    "generations": 16,
+    "population": 24,
+    "elite": 4,
+    "mutation_probability": 0.35,
+    "mutation_sigma": 0.18,
+    "crossover_probability": 0.7,
+    "tournament_size": 3,
+    "seed": 42
+  }
+}

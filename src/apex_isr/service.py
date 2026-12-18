@@ -18,10 +18,12 @@ from fusion.conjunction import (
     analyze_conjunction,
     cdm_to_ccsds,
     cdm_to_dict,
+    cdm_to_kvn,
     closest_approach,
     generate_cdm,
 )
 from fusion.sgp4 import SGP4Error, SGP4Propagator, TLEParser
+from isr.cot import DEFAULT_COT_TYPE, track_to_cot
 from isr.entity_resolution import (
     EntityObservation,
     EntityResolver,
@@ -37,6 +39,7 @@ __all__ = [
     "SGP4Error",
     "assess_threat",
     "conjunction_from_states",
+    "format_cot",
     "get_info",
     "parse_tle",
     "propagate",
@@ -79,6 +82,8 @@ def get_info() -> dict[str, Any]:
             "TLE parsing and checksum validation (two-line and three-line sets)",
             "SGP4/SDP4 orbital propagation with TEME/ECI/ECEF/geodetic transforms",
             "Conjunction analysis: closest approach, 1D/2D collision probability, CDM",
+            "CCSDS 508.0-style CDM KVN rendering with optional epoch timestamps",
+            "Cursor-on-Target (CoT) XML event encoding (CoT v2.0, TAK consumers)",
             "Orbital proximity graph analysis",
             "Extended, adaptive, robust and unscented Kalman filtering",
             "Track lifecycle management (M-of-N confirmation, quality scoring)",
@@ -86,9 +91,14 @@ def get_info() -> dict[str, Any]:
             "Threat scoring, intent inference, behavior patterns and alert generation",
             "Dissemination product generation, priority routing and coalition sharing",
         ],
+        "accuracy": {
+            "reference": "Vallado AIAA 2006-6753 tcppver.out (WGS72, TEME)",
+            "max_position_error_km": 1.0e-7,
+            "max_velocity_error_km_s": 1.0e-9,
+        },
         "not_implemented": [
             "Particle filter, IMM, JPDA/MHT/GNN data association",
-            "STANAG 4607 and Cursor-on-Target (CoT) formatting",
+            "STANAG 4607 formatting",
             "Persistent storage, authentication and multi-tenancy",
         ],
         "units": UNITS,
@@ -187,6 +197,7 @@ def conjunction_from_states(
     state2 = _state_from_dict(object2)
     result = analyze_conjunction(state1, state2, hard_body_radius=float(hard_body_radius))
     cdm = generate_cdm(state1, state2, result)
+    relative_speed = float(np.linalg.norm(state1.velocity - state2.velocity))
     return {
         "tca_seconds": float(result.tca),
         "miss_distance_m": float(result.miss_distance),
@@ -197,7 +208,50 @@ def conjunction_from_states(
         "r2_at_tca_m": [float(v) for v in result.r2_at_tca],
         "cdm": cdm_to_dict(cdm),
         "cdm_ccsds": cdm_to_ccsds(cdm),
+        "cdm_kvn": cdm_to_kvn(
+            cdm,
+            relative_speed=relative_speed,
+            object1_velocity=[float(v) for v in state1.velocity],
+            object2_velocity=[float(v) for v in state2.velocity],
+        ),
     }
+
+
+def format_cot(
+    uid: str,
+    lat: float,
+    lon: float,
+    hae: float = 0.0,
+    *,
+    cot_type: str = DEFAULT_COT_TYPE,
+    time: str | None = None,
+    stale_seconds: float = 120.0,
+    how: str = "m-g",
+    ce: float = 9999999.0,
+    le: float = 9999999.0,
+    callsign: str | None = None,
+    speed: float | None = None,
+    course: float | None = None,
+    remarks: str | None = None,
+) -> dict[str, Any]:
+    """Encode a track as a Cursor-on-Target (CoT) event XML document."""
+    xml = track_to_cot(
+        uid,
+        lat,
+        lon,
+        hae,
+        cot_type=cot_type,
+        time=time,
+        stale_seconds=stale_seconds,
+        how=how,
+        ce=ce,
+        le=le,
+        callsign=callsign,
+        speed=speed,
+        course=course,
+        remarks=remarks,
+    )
+    return {"uid": uid, "cot_type": cot_type, "cot_xml": xml}
 
 
 def screen_tles(

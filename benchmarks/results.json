@@ -1,0 +1,90 @@
+{
+  "generated_at": "2026-12-18T17:15:57Z",
+  "version": "0.3.0",
+  "environment": {
+    "python": "3.12.10",
+    "platform": "macOS-27.0.1-arm64-arm-64bit",
+    "processor": "arm",
+    "cpu_count": null,
+    "numpy": "2.5.3",
+    "sgp4": "2.27"
+  },
+  "results": [
+    {
+      "kind": "throughput",
+      "operations": 2000,
+      "median_seconds": 0.035545999999158084,
+      "per_second": 56265.12125266895,
+      "name": "tle_parse"
+    },
+    {
+      "kind": "throughput",
+      "operations": 20000,
+      "median_seconds": 0.017458792004617862,
+      "per_second": 1145554.6291352797,
+      "name": "sgp4_propagate_near"
+    },
+    {
+      "kind": "throughput",
+      "operations": 10000,
+      "median_seconds": 0.010212291999778245,
+      "per_second": 979212.1102899472,
+      "name": "sgp4_propagate_deep"
+    },
+    {
+      "kind": "throughput",
+      "operations": 1000,
+      "median_seconds": 0.02255699999659555,
+      "per_second": 44332.13637234236,
+      "name": "conjunction_from_states"
+    },
+    {
+      "kind": "throughput",
+      "operations": 3,
+      "median_seconds": 0.032609750000119675,
+      "per_second": 91.99702542917349,
+      "name": "screen_8sat_24h"
+    },
+    {
+      "kind": "throughput",
+      "operations": 2000,
+      "median_seconds": 0.031353917001979426,
+      "per_second": 63787.88334081948,
+      "name": "threat_assess"
+    },
+    {
+      "kind": "throughput",
+      "operations": 50,
+      "median_seconds": 0.34100595799827715,
+      "per_second": 146.62500413043404,
+      "name": "resolve_entities_100"
+    },
+    {
+      "kind": "throughput",
+      "operations": 5000,
+      "median_seconds": 0.05961816700437339,
+      "per_second": 83867.05347102028,
+      "name": "track_process_detection"
+    },
+    {
+      "kind": "latency",
+      "requests": 200,
+      "p50_ms": 1.2593329956871457,
+      "p95_ms": 3.495666998787783,
+      "max_ms": 13.485750001564156,
+      "path": "/health",
+      "method": "GET",
+      "name": "api_health"
+    },
+    {
+      "kind": "latency",
+      "requests": 50,
+      "p50_ms": 1.2045410039718263,
+      "p95_ms": 2.3652919990126975,
+      "max_ms": 10.67233299545478,
+      "path": "/v1/propagate",
+      "method": "POST",
+      "name": "api_propagate"
+    }
+  ]
+}
