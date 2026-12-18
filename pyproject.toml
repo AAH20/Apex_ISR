@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "apex-isr"
-version = "0.1.0"
+version = "0.2.0"
 description = "Apex ISR — Intelligence, Surveillance, and Reconnaissance fusion toolkit"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,10 +26,25 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+api = [
+    "fastapi>=0.110",
+    "uvicorn>=0.27",
+]
 dev = [
     "pytest>=7.0",
     "pytest-cov>=4.0",
+    "httpx>=0.27",
+    "ruff>=0.4",
+    "mypy>=1.8",
+    "flake8>=7.0",
 ]
+
+[tool.ruff]
+target-version = "py310"
+line-length = 120
+
+[project.scripts]
+apex-isr = "apex_isr.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
@@ -40,10 +55,10 @@ python_files = ["test_*.py"]
 python_classes = ["Test*"]
 python_functions = ["test_*"]
 # The suite uses two import styles -- `from src.fusion...` (needs the repo root)
-# and `from fusion...` after inserting src/ (needs src). Locally `python -m pytest`
-# puts the CWD on sys.path so both resolve; CI runs bare `pytest`, which does not.
-# Declaring the root explicitly makes collection invocation-independent.
-pythonpath = ["."]
+# and `from fusion...` (needs src or an editable install). Declaring both makes
+# collection invocation-independent: CI runs bare `pytest`, which does not put
+# the CWD on sys.path.
+pythonpath = [".", "src"]
 # CWD-independent quarantine: `--ignore=tests/_unimplemented` below is a RELATIVE
 # path, so it silently no-ops whenever pytest is not invoked from the repo root.
 # norecursedirs matches by directory NAME and is safe from any CWD.

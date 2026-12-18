@@ -1,5 +1,9 @@
 # Apex_ISR — Comprehensive Gap Analysis
 
+> **Historical document (2026-10-01).** Several findings below have since been
+> addressed — the test suite, CI, packaging and a service layer (HTTP API, CLI,
+> MCP server, Docker) now exist. See `README.md` for the current, verified state.
+
 **Date:** 2026-10-01  
 **Author:** Ahmed Hassan  
 **Platform:** Apex_ISR Sensor Fusion Platform  
