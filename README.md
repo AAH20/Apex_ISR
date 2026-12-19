@@ -361,6 +361,13 @@ ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_v
 CI runs on Python 3.10, 3.11 and 3.12: editable install with `.[api,dev]`, ruff on the service
 layer and evaluation/benchmark code, advisory flake8, and pytest with a 90% coverage floor.
 
+
+---
+
+## Free data sources (competitor research)
+
+[`docs/FREE_DATA_SOURCES.md`](docs/FREE_DATA_SOURCES.md) maps the free APIs and public data sources behind ARGOS ATLAS, God's Eye View and OSIRIS — 104 sources with auth model, free limits, licence/commercial notes, competitor usage and a dated keyless reachability probe ([`docs/free-data-sources-probe.json`](docs/free-data-sources-probe.json): 44/47 endpoints HTTP 200 on 2026-12-19). Machine-readable catalog: [`docs/free-data-sources.json`](docs/free-data-sources.json); re-run the probe with `python scripts/probe_free_sources.py`.
+
 ---
 
 ## License

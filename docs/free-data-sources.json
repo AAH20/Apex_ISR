@@ -1,0 +1,1735 @@
+{
+  "generated_at": "2026-12-19",
+  "scope": "Free APIs and public data sources behind or needed to match ARGOS ATLAS, God's Eye View and OSIRIS (Osiris Live), plus Apex ISR integration notes.",
+  "competitors": [
+    {
+      "name": "ARGOS ATLAS",
+      "url": "https://argosatlas.com",
+      "model": "Free account, browser map; 233k+ public cameras, ADS-B flights, AIS ships, 16+ frontlines, verified events, sanctions, infrastructure, AI intelligence, VIP/companies, live hazards.",
+      "named_sources": [
+        "Official camera portals (DOTs/mobility)",
+        "OpenStreetMap",
+        "Natural Earth",
+        "OurAirports",
+        "GeoConfirmed",
+        "GDELT",
+        "UCDP",
+        "USGS",
+        "NASA",
+        "WHO",
+        "World Bank",
+        "OFAC/EU/UK/Canada sanctions lists"
+      ]
+    },
+    {
+      "name": "God's Eye View",
+      "url": "https://godseyeview.ai",
+      "repo": "https://github.com/bilawalsidhu/gods-eye-view",
+      "model": "MIT open-source 3D globe; keyless by default; 15+ live layers incl. flights, ships, satellites, hazards, weather, cameras, transit, radio, launches, street-level imagery; MCP server.",
+      "named_sources": [
+        "CelesTrak",
+        "adsb.lol",
+        "OpenSky",
+        "AISStream",
+        "USGS",
+        "NASA FIRMS",
+        "NASA GIBS",
+        "Element 84 Earth Search",
+        "NOAA (GFS, nowCOAST, NHC)",
+        "ECMWF Open Data",
+        "Launch Library 2",
+        "OurAirports",
+        "natural earth / OSM / Esri",
+        "city/state DOT cameras",
+        "Radio Browser",
+        "GBFS",
+        "GDELT",
+        "Open-Meteo",
+        "OpenAQ"
+      ]
+    },
+    {
+      "name": "OSIRIS (Osiris Live)",
+      "url": "https://osirisai.live",
+      "repo": "https://github.com/simplifaisoul/osiris",
+      "model": "MIT Next.js real-time OSINT dashboard; ~71 keyless HTTP endpoints; RECON tools; flights, CCTV, seismic, fires, weather, satellites, cyber, crypto, sanctions; 15 conflict zones; 23 news streams.",
+      "named_sources": [
+        "OpenSky",
+        "N2YO",
+        "USGS",
+        "NASA FIRMS",
+        "NASA EONET",
+        "GDACS",
+        "CCTV agency portals (TfL, WSDOT, Caltrans, ODOT, MDOT, TxDOT, HK, Taiwan, NZTA, Rijkswaterstaat)",
+        "OpenSanctions",
+        "NVD",
+        "blockstream.info",
+        "Blockscout",
+        "GDELT"
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "celestrak-gp",
+      "name": "CelesTrak GP Data (TLE / OMM JSON / SATCAT)",
+      "layer": "Orbital & space",
+      "url": "https://celestrak.org/NORAD/elements/",
+      "auth": "none",
+      "free": "Keyless; JSON, TLE, OMM and SATCAT formats; groups (stations, Starlink, GPS, ...)",
+      "limits": "No published quota; cache TLEs and do not hot-loop",
+      "license": "US Government-origin data; no licence asserted; cite CelesTrak (Dr T.S. Kelso)",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View",
+        "Apex ISR"
+      ],
+      "notes": "Apex ISR ships a 16-object CelesTrak snapshot; the live GP API can refresh it and scale the catalog to ~1,300+ objects.",
+      "probe_url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=json",
+      "probe_method": "GET"
+    },
+    {
+      "id": "spacetrack",
+      "name": "Space-Track.org API (TLE, SATCAT, CDM, decay)",
+      "layer": "Orbital & space",
+      "url": "https://www.space-track.org/documentation",
+      "auth": "free_account",
+      "free": "Free account with API access",
+      "limits": "Rate-limited per account; use a descriptive user agent and one session",
+      "license": "Space-Track / USSTRATCOM usage agreement (registration required; redistribution terms)",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": "Most complete authoritative catalog + conjunction data messages; registration and usage agreement are reviewed."
+    },
+    {
+      "id": "n2yo",
+      "name": "N2YO REST API v1",
+      "layer": "Orbital & space",
+      "url": "https://www.n2yo.com/api/",
+      "auth": "free_key",
+      "free": "Free API key from the profile page",
+      "limits": "Free per-hour limits by verb: TLE 1,000; positions 1,000; visual passes 100; radio passes 100; above 100",
+      "license": "N2YO API terms (free tier; higher/commercial volume by arrangement)",
+      "commercial": "restricted",
+      "used_by": [
+        "OSIRIS"
+      ],
+      "notes": "OSIRIS uses N2YO for positions/passes; Apex ISR already computes passes locally from TLEs."
+    },
+    {
+      "id": "wheretheiss",
+      "name": "Where the ISS at? API",
+      "layer": "Orbital & space",
+      "url": "https://wheretheiss.at/w/developer",
+      "auth": "none",
+      "free": "Keyless JSON (ISS + other catalog objects)",
+      "limits": "Public API; be polite, no stated hard quota",
+      "license": "Free API (TLEs via CelesTrak); no formal licence",
+      "commercial": "yes",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://api.wheretheiss.at/v1/satellites/25544",
+      "probe_method": "GET"
+    },
+    {
+      "id": "tle-api",
+      "name": "TLE API (ivanstanojevic.me)",
+      "layer": "Orbital & space",
+      "url": "https://tle.ivanstanojevic.me/",
+      "auth": "none",
+      "free": "Keyless JSON/TLE for any NORAD id",
+      "limits": "Public; no stated quota; CelesTrak-sourced",
+      "license": "CelesTrak-derived data; keep attribution",
+      "commercial": "attribution",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://tle.ivanstanojevic.me/api/tle/25544",
+      "probe_method": "GET"
+    },
+    {
+      "id": "launch-library-2",
+      "name": "The Space Devs — Launch Library 2 (v2.3.0)",
+      "layer": "Orbital & space",
+      "url": "https://thespacedevs.com/llapi",
+      "auth": "none",
+      "free": "Keyless REST API for launches, astronauts, stations, events",
+      "limits": "15 calls/hour anonymous; use lldev.thespacedevs.com for development; paid token raises limits",
+      "license": "The Space Devs terms of use (attribution; data may be shared)",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "GEV's Space Missions layer uses the rolling 30-day launch list.",
+      "probe_url": "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=1",
+      "probe_method": "GET"
+    },
+    {
+      "id": "nasa-firms",
+      "name": "NASA FIRMS Active Fire Data API",
+      "layer": "Orbital & space",
+      "url": "https://firms.modaps.eosdis.nasa.gov/api/",
+      "auth": "free_key",
+      "free": "Free MAP_KEY by email; VIIRS/MODIS area + country CSV/JSON APIs",
+      "limits": "5,000 transactions per 10 minutes per MAP_KEY",
+      "license": "NASA data, public domain; attribution requested",
+      "commercial": "yes",
+      "used_by": [
+        "ARGOS ATLAS",
+        "God's Eye View",
+        "OSIRIS"
+      ],
+      "notes": "ARGOS, GEV and OSIRIS all use FIRMS hot-spots for their active-fires layers."
+    },
+    {
+      "id": "nasa-eonet",
+      "name": "NASA EONET Natural Events API v3",
+      "layer": "Orbital & space",
+      "url": "https://eonet.gsfc.nasa.gov/docs/v3",
+      "auth": "none",
+      "free": "Keyless JSON (wildfires, storms, volcanoes, icebergs, ...)",
+      "limits": "No published quota; cache category/event IDs",
+      "license": "NASA public domain",
+      "commercial": "yes",
+      "used_by": [
+        "OSIRIS"
+      ],
+      "notes": "",
+      "probe_url": "https://eonet.gsfc.nasa.gov/api/v3/events?limit=1",
+      "probe_method": "GET"
+    },
+    {
+      "id": "noaa-swpc",
+      "name": "NOAA SWPC Space Weather JSON feeds",
+      "layer": "Orbital & space",
+      "url": "https://services.swpc.noaa.gov/",
+      "auth": "none",
+      "free": "Keyless JSON (planetary K-index, solar wind, flares, ...)",
+      "limits": "No key; poll no more than once per minute",
+      "license": "NOAA public domain",
+      "commercial": "yes",
+      "used_by": [
+        "OSIRIS"
+      ],
+      "notes": "",
+      "probe_url": "https://services.swpc.noaa.gov/json/planetary_k_index_1m.json",
+      "probe_method": "GET"
+    },
+    {
+      "id": "usgs-earthquakes",
+      "name": "USGS Earthquake Catalog API / GeoJSON feeds",
+      "layer": "Orbital & space",
+      "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php",
+      "auth": "none",
+      "free": "Keyless GeoJSON real-time feeds (M2.5+, all day/week/month) plus query API",
+      "limits": "No key; cache feeds; comma-separated requests",
+      "license": "USGS public domain",
+      "commercial": "yes",
+      "used_by": [
+        "ARGOS ATLAS",
+        "God's Eye View",
+        "OSIRIS"
+      ],
+      "notes": "",
+      "probe_url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
+      "probe_method": "GET"
+    },
+    {
+      "id": "noaa-nhc",
+      "name": "NOAA NHC / CPHC Tropical Cyclone feeds",
+      "layer": "Orbital & space",
+      "url": "https://www.nhc.noaa.gov/",
+      "auth": "none",
+      "free": "Keyless JSON (CurrentStorms.json) + GIS MapServer (cones, tracks, warnings)",
+      "limits": "No key; cache; refresh every few minutes",
+      "license": "NOAA/NWS public data",
+      "commercial": "yes",
+      "used_by": [
+        "God's Eye View",
+        "ARGOS ATLAS"
+      ],
+      "notes": "",
+      "probe_url": "https://www.nhc.noaa.gov/CurrentStorms.json",
+      "probe_method": "GET"
+    },
+    {
+      "id": "jtwc",
+      "name": "Joint Typhoon Warning Center RSS / TCW / KMZ",
+      "layer": "Orbital & space",
+      "url": "https://www.metoc.navy.mil/jtwc/jtwc.html",
+      "auth": "none",
+      "free": "Keyless RSS warnings + per-storm .tcw and .kmz",
+      "limits": "Public US Navy site; poll RSS",
+      "license": "US Government work",
+      "commercial": "yes",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "Covers western Pacific / Indian Ocean / Southern Hemisphere cyclones beside NHC."
+    },
+    {
+      "id": "nasa-gibs",
+      "name": "NASA GIBS imagery tiles (WMTS)",
+      "layer": "Orbital & space",
+      "url": "https://www.earthdata.nasa.gov/eosdis/science-system-description/eosdis-components/gibs",
+      "auth": "none",
+      "free": "Keyless WMTS tiles and Worldview snapshots (MODIS, VIIRS, IMERG, ...)",
+      "limits": "No key; cache tiles; follow GIBS best practices (no bulk crawling)",
+      "license": "NASA public domain",
+      "commercial": "yes",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "",
+      "probe_url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml",
+      "probe_method": "GET"
+    },
+    {
+      "id": "element84-earth-search",
+      "name": "Element 84 Earth Search STAC (AWS Open Data, Sentinel-2)",
+      "layer": "Orbital & space",
+      "url": "https://earth-search.aws.element84.com/v1",
+      "auth": "none",
+      "free": "Keyless STAC search and COG assets for Sentinel-2 L2A",
+      "limits": "No key; use bbox/date filters; cache presigned URLs",
+      "license": "Copernicus Sentinel data, free with attribution",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "GEV's keyless recent-imagery workflow draws Sentinel-2 scenes from here.",
+      "probe_url": "https://earth-search.aws.element84.com/v1/collections",
+      "probe_method": "GET"
+    },
+    {
+      "id": "copernicus-cdse",
+      "name": "Copernicus Data Space Ecosystem (Sentinel Hub, openEO, S3, STAC)",
+      "layer": "Orbital & space",
+      "url": "https://dataspace.copernicus.eu/",
+      "auth": "free_account",
+      "free": "Free account with monthly quotas for Sentinel Hub, openEO, S3/OData/STAC",
+      "limits": "Monthly quotas per account (requests, processing units, transfer); see Quotas page",
+      "license": "Copernicus Sentinel data; free with attribution",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "Higher-resolution / on-demand Sentinel-2 processing; quotas reset monthly."
+    },
+    {
+      "id": "ecmwf-open-data",
+      "name": "ECMWF Open Data (IFS forecasts)",
+      "layer": "Orbital & space",
+      "url": "https://www.ecmwf.int/en/forecasts/datasets/open-data",
+      "auth": "none",
+      "free": "Keyless GRIB2/NetCDF from data.ecmwf.int and cloud mirrors",
+      "limits": "No key; byte-range GRIB reads recommended",
+      "license": "CC BY 4.0 + ECMWF Terms of Use",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "GEV offers ECMWF IFS as alternative wind model (0.25 deg, 6-hourly)."
+    },
+    {
+      "id": "noaa-gfs",
+      "name": "NOAA GFS on AWS Open Data / NOMADS",
+      "layer": "Orbital & space",
+      "url": "https://registry.opendata.aws/noaa-gfs-bdp-pds/",
+      "auth": "none",
+      "free": "Keyless GRIB2 (S3 byte-range or NOMADS)",
+      "limits": "No key; use byte-range reads and cache",
+      "license": "NOAA public domain",
+      "commercial": "yes",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "GEV's default wind layer (10 m wind, optional temperature/pressure)."
+    },
+    {
+      "id": "noaa-nowcoast",
+      "name": "NOAA nowCOAST observations WMS (radar, satellite, lightning)",
+      "layer": "Orbital & space",
+      "url": "https://nowcoast.noaa.gov/",
+      "auth": "none",
+      "free": "Keyless WMS/WMTS: MRMS radar, GOES satellite clouds, lightning density",
+      "limits": "No key; refresh layer metadata per TTL and cache exact-time images",
+      "license": "NOAA public domain (some products derived from licensed data; see product notes)",
+      "commercial": "yes",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "GEV's observed-weather timeline is built from these layers.",
+      "probe_url": "https://nowcoast.noaa.gov/geoserver/observations/weather_radar/ows?service=WMS&request=GetCapabilities&version=1.1.1",
+      "probe_method": "GET"
+    },
+    {
+      "id": "iss-islive",
+      "name": "NASA ISSLive telemetry (Lightstreamer public stream)",
+      "layer": "Orbital & space",
+      "url": "https://isslive.com/",
+      "auth": "none",
+      "free": "Keyless public ISS telemetry via Lightstreamer (adapter set ISSLIVE)",
+      "limits": "Public; keep one connection; not an official operations feed",
+      "license": "NASA public data; no terms published for the feed",
+      "commercial": "yes",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "Used by GEV only for the optional ISS 3D model animation."
+    },
+    {
+      "id": "open-meteo",
+      "name": "Open-Meteo Weather + Air Quality API",
+      "layer": "Weather & hazards",
+      "url": "https://open-meteo.com/en/docs",
+      "auth": "none",
+      "free": "Keyless forecasts, historical weather, air quality (CAMS), marine, flood APIs",
+      "limits": "Free non-commercial: <10,000 calls/day, <5,000/hour, <600/minute",
+      "license": "CC BY 4.0 data licence; free tier non-commercial only (commercial subscription for commercial use)",
+      "commercial": "noncommercial",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "",
+      "probe_url": "https://api.open-meteo.com/v1/forecast?latitude=30.04&longitude=31.24&current=temperature_2m",
+      "probe_method": "GET"
+    },
+    {
+      "id": "nws-api",
+      "name": "US National Weather Service API (api.weather.gov)",
+      "layer": "Weather & hazards",
+      "url": "https://www.weather.gov/documentation/services-web-api",
+      "auth": "none",
+      "free": "Keyless JSON/GeoJSON: alerts, forecasts, observations, radar stations",
+      "limits": "User-Agent with contact required; be polite; no bulk scraping",
+      "license": "US Government public domain",
+      "commercial": "yes",
+      "used_by": [
+        "ARGOS ATLAS (warnings)",
+        "God's Eye View"
+      ],
+      "notes": "",
+      "probe_url": "https://api.weather.gov/alerts/active?area=CA",
+      "probe_method": "GET"
+    },
+    {
+      "id": "gdacs",
+      "name": "GDACS disaster alerts API (UN OCHA / EC JRC)",
+      "layer": "Weather & hazards",
+      "url": "https://www.gdacs.org/",
+      "auth": "none",
+      "free": "Keyless JSON feeds (earthquakes, floods, cyclones, droughts, wildfires)",
+      "limits": "No key; cache; global multi-hazard alerts",
+      "license": "GDACS / EU JRC data, attribution required",
+      "commercial": "attribution",
+      "used_by": [
+        "OSIRIS"
+      ],
+      "notes": "",
+      "probe_url": "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=EQ&limit=1",
+      "probe_method": "GET"
+    },
+    {
+      "id": "who-don",
+      "name": "WHO Disease Outbreak News API / web",
+      "layer": "Weather & hazards",
+      "url": "https://www.who.int/emergencies/disease-outbreak-news",
+      "auth": "none",
+      "free": "Keyless JSON endpoint (OData-style) and web archive",
+      "limits": "No key; be polite",
+      "license": "WHO content terms (attribution; verify reuse conditions)",
+      "commercial": "restricted",
+      "used_by": [
+        "ARGOS ATLAS"
+      ],
+      "notes": "ARGOS tracks active WHO outbreaks; GEV does not show this layer.",
+      "probe_url": "https://www.who.int/api/news/diseaseoutbreaknews",
+      "probe_method": "GET"
+    },
+    {
+      "id": "opensky",
+      "name": "OpenSky Network REST API",
+      "layer": "Aviation (ADS-B)",
+      "url": "https://openskynetwork.github.io/opensky-api/rest.html",
+      "auth": "free_account",
+      "free": "Free account; OAuth2 client credentials (since Mar 2025); anonymous state access still works reduced",
+      "limits": "Anonymous: latest states only, 10 s resolution; authenticated: states up to 1 h back, 5 s resolution; credit-metered (area/query dependent)",
+      "license": "Non-commercial research/education data licence; commercial use requires OpenSky data licence",
+      "commercial": "noncommercial",
+      "used_by": [
+        "God's Eye View",
+        "OSIRIS"
+      ],
+      "notes": "Near-global live aircraft (~10-11k in OSIRIS/GEV); primary flight feed for OSIRIS and GEV. Licence is the main commercial constraint.",
+      "probe_url": "https://opensky-network.org/api/states/all?lamin=30&lomin=31&lamax=31&lomax=32",
+      "probe_method": "GET"
+    },
+    {
+      "id": "adsb-lol",
+      "name": "adsb.lol Open Data API",
+      "layer": "Aviation (ADS-B)",
+      "url": "https://www.adsb.lol/docs/open-data/api",
+      "auth": "none",
+      "free": "Keyless REST/JSON; optional free API key raises limits",
+      "limits": "Keyless: 500 requests/day/IP; free key raises; feeder key raises further; daily archive free",
+      "license": "ODbL 1.0",
+      "commercial": "sharealike",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "GEV's keyless flight fallback, military flights and GNSS integrity layer.",
+      "probe_url": "https://api.adsb.lol/v2/point/51.5/0.0/250",
+      "probe_method": "GET"
+    },
+    {
+      "id": "adsbdb",
+      "name": "adsbdb aircraft / route enrichment API",
+      "layer": "Aviation (ADS-B)",
+      "url": "https://www.adsbdb.com/",
+      "auth": "none",
+      "free": "Keyless aircraft metadata by ICAO hex and callsign route lookups",
+      "limits": "No published quota; GEV caps to ~4 in-flight requests and caches 24 h",
+      "license": "No general licence; route data requires permission (D. Taylor / J. Mason); best-effort",
+      "commercial": "restricted",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "Aircraft type/registration/airline enrichment; avoid bulk use."
+    },
+    {
+      "id": "faa-nas-status",
+      "name": "FAA NAS Status API (airport/airspace status)",
+      "layer": "Aviation (ADS-B)",
+      "url": "https://nasstatus.faa.gov/",
+      "auth": "none",
+      "free": "Keyless XML status feed (ground stops, delays, closures)",
+      "limits": "No key; cache; US only",
+      "license": "FAA / US Government public domain",
+      "commercial": "yes",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://nasstatus.faa.gov/api/airport-status-information",
+      "probe_method": "GET"
+    },
+    {
+      "id": "ourairports",
+      "name": "OurAirports open data (airports, runways, navaids)",
+      "layer": "Aviation (ADS-B)",
+      "url": "https://ourairports.com/data/",
+      "auth": "none",
+      "free": "Keyless CSV downloads (~48k airports, runways, navaids)",
+      "limits": "No key; download static CSV and refresh periodically",
+      "license": "Public domain",
+      "commercial": "yes",
+      "used_by": [
+        "ARGOS ATLAS",
+        "God's Eye View"
+      ],
+      "notes": "ARGOS attributes its airport network (47,927 airports) to OurAirports.",
+      "probe_url": "https://ourairports.com/data/airports.csv",
+      "probe_method": "HEAD"
+    },
+    {
+      "id": "planespotters",
+      "name": "Planespotters.net photo API",
+      "layer": "Aviation (ADS-B)",
+      "url": "https://www.planespotters.net/photo/api",
+      "auth": "none",
+      "free": "Keyless thumbnails by ICAO hex (hotlink)",
+      "limits": "No published quota; attribute photographer and link to photo page",
+      "license": "Photos remain photographer copyright; hotlinking terms with attribution",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "aisstream",
+      "name": "AISStream.io WebSocket",
+      "layer": "Maritime (AIS)",
+      "url": "https://aisstream.io/documentation",
+      "auth": "token",
+      "free": "Free WebSocket stream was free with API key; sign-ups are closed",
+      "limits": "Shutting down 31 Dec 2026 UTC; existing keys only",
+      "license": "Free beta, no formal ToS; AIS public radio broadcast",
+      "commercial": "restricted",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "SUNSETTING — do not start new work on it. GEV uses it for live vessels (existing keys only)."
+    },
+    {
+      "id": "aishub",
+      "name": "AISHub community AIS exchange",
+      "layer": "Maritime (AIS)",
+      "url": "https://www.aishub.net/api",
+      "auth": "contributor",
+      "free": "Free API key for stations that share their own AIS receiver data (quality thresholds apply)",
+      "limits": "Combined-data API: one request per minute; membership requires station with >=10 vessels, >=90% uptime",
+      "license": "AISHub Terms of Use",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": "Recommended by AISStream as its successor; requires hardware/feed contribution."
+    },
+    {
+      "id": "digitraffic-ais",
+      "name": "Fintraffic Digitraffic AIS (Finland)",
+      "layer": "Maritime (AIS)",
+      "url": "https://www.digitraffic.fi/en/marine-traffic/",
+      "auth": "none",
+      "free": "Keyless AIS vessels/locations for Finnish waters",
+      "limits": "Requests must send Accept-Encoding: gzip; cache per docs; Digitraffic-User header",
+      "license": "CC BY 4.0",
+      "commercial": "attribution",
+      "used_by": [],
+      "notes": "Coverage limited to Finland; good free substitute for regional demos.",
+      "probe_url": "https://meri.digitraffic.fi/api/ais/v1/vessels?from=0",
+      "probe_method": "GET",
+      "probe_headers": {
+        "Accept": "application/json",
+        "Accept-Encoding": "gzip"
+      }
+    },
+    {
+      "id": "noaa-marinecadastre",
+      "name": "NOAA MarineCadastre AIS (US waters)",
+      "layer": "Maritime (AIS)",
+      "url": "https://marinecadastre.gov/ais/",
+      "auth": "none",
+      "free": "Free daily AIS CSV/GeoPackage bulk data for US waters",
+      "limits": "Static daily downloads; not a live API",
+      "license": "US Government public domain",
+      "commercial": "yes",
+      "used_by": [],
+      "notes": "Good for historical tracks/congestion analytics, not live global tracking."
+    },
+    {
+      "id": "emodnet-human-activities",
+      "name": "EMODnet Human Activities (AIS-derived marine data)",
+      "layer": "Maritime (AIS)",
+      "url": "https://emodnet.ec.europa.eu/en/human-activities",
+      "auth": "none",
+      "free": "Keyless WFS/OWS layers: vessel density, port calls, shipwrecks, offshore installations",
+      "limits": "WFS per layer; EU waters focus",
+      "license": "CC BY 4.0 (per dataset)",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View (shipwrecks)"
+      ],
+      "notes": "GEV uses the shipwreck layer; broader for EU maritime context."
+    },
+    {
+      "id": "global-fishing-watch",
+      "name": "Global Fishing Watch API",
+      "layer": "Maritime (AIS)",
+      "url": "https://globalfishingwatch.org/our-apis/",
+      "auth": "token",
+      "free": "Free API token for research / non-commercial use (application)",
+      "limits": "Token-based quota; VMS/AIS vessel events and tracks",
+      "license": "GFW terms (non-commercial research; attribution)",
+      "commercial": "noncommercial",
+      "used_by": [],
+      "notes": ""
+    },
+    {
+      "id": "nga-world-port-index",
+      "name": "NGA World Port Index (Pub 150)",
+      "layer": "Maritime (AIS)",
+      "url": "https://msi.nga.mil/Publications/WPI",
+      "auth": "none",
+      "free": "Free public-domain port database (~3,000 ports)",
+      "limits": "Download; no live API",
+      "license": "US Government public domain",
+      "commercial": "yes",
+      "used_by": [
+        "ARGOS ATLAS (ports)"
+      ],
+      "notes": "Reference layer for ports/chokepoints/static maritime datasets."
+    },
+    {
+      "id": "tfl-jamcams",
+      "name": "Transport for London JamCams API",
+      "layer": "Cameras & street-level",
+      "url": "https://api.tfl.gov.uk/",
+      "auth": "free_key",
+      "free": "Free TfL API app_key (500 requests/min plan); JamCam list + images",
+      "limits": "500 requests/min per plan; attribute TfL",
+      "license": "TfL Open Data terms; attribution required",
+      "commercial": "attribution",
+      "used_by": [
+        "OSIRIS",
+        "God's Eye View"
+      ],
+      "notes": "London traffic cameras; ~900 cameras, image URL per camera.",
+      "probe_url": "https://api.tfl.gov.uk/Place/Type/JamCam",
+      "probe_method": "GET"
+    },
+    {
+      "id": "caltrans-cctv",
+      "name": "Caltrans CCTV (California DOT) JSON",
+      "layer": "Cameras & street-level",
+      "url": "https://cwwp2.dot.ca.gov/documentation/cctv/cctv.htm",
+      "auth": "none",
+      "free": "Keyless JSON camera inventory + still images (districts 1-12)",
+      "limits": "No key; cache inventory; don't hammer images",
+      "license": "Caltrans public data (Caltrans terms; attribute California DOT)",
+      "commercial": "restricted",
+      "used_by": [
+        "OSIRIS",
+        "God's Eye View"
+      ],
+      "notes": "OSIRIS and GEV both ingest Caltrans cameras.",
+      "probe_url": "https://cwwp2.dot.ca.gov/data/d3/cctv/cctvStatusD03.json",
+      "probe_method": "GET"
+    },
+    {
+      "id": "wsdot-api",
+      "name": "WSDOT Traveler Information API",
+      "layer": "Cameras & street-level",
+      "url": "https://www.wsdot.wa.gov/traffic/api/",
+      "auth": "free_key",
+      "free": "Free Access Code by email request (camera + traffic data)",
+      "limits": "Per docs; cache camera catalog; polite polling",
+      "license": "WSDOT travel information disclaimer / terms",
+      "commercial": "restricted",
+      "used_by": [
+        "OSIRIS",
+        "God's Eye View"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "txdot-its",
+      "name": "TxDOT ITS camera snapshots",
+      "layer": "Cameras & street-level",
+      "url": "https://its.txdot.gov/its/District/DAL/cameras",
+      "auth": "none",
+      "free": "Public camera snapshot JSON/JPEG endpoints by district",
+      "limits": "Availability varies by district; cache; snapshots not video",
+      "license": "TxDOT public feeds (district-specific terms)",
+      "commercial": "restricted",
+      "used_by": [
+        "OSIRIS",
+        "God's Eye View"
+      ],
+      "notes": "OSIRIS has a dedicated Texas CCTV pack."
+    },
+    {
+      "id": "nycdot-cameras",
+      "name": "NYC DOT Traffic Management Center cameras",
+      "layer": "Cameras & street-level",
+      "url": "https://www.nyc.gov/html/dot/html/about/datafeeds.shtml",
+      "auth": "agreement",
+      "free": "Camera catalog/endpoint needs no key, but NYC DOT requires a data-sharing agreement",
+      "limits": "Only load when operator holds an agreement (GEV gates it behind CCTV_NYC_ENABLED)",
+      "license": "NYC DOT data-sharing agreement",
+      "commercial": "license_required",
+      "used_by": [
+        "God's Eye View (opt-in)"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "hk-transport-cctv",
+      "name": "Hong Kong Transport Department CCTV (DATA.GOV.HK)",
+      "layer": "Cameras & street-level",
+      "url": "https://data.gov.hk/en/",
+      "auth": "none",
+      "free": "Open data: camera list + live images/snapshots",
+      "limits": "Per DATA.GOV.HK; cache",
+      "license": "DATA.GOV.HK Terms of Use; attribution required",
+      "commercial": "attribution",
+      "used_by": [
+        "OSIRIS",
+        "God's Eye View"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "singapore-lta-cctv",
+      "name": "Singapore LTA / data.gov.sg traffic images",
+      "layer": "Cameras & street-level",
+      "url": "https://data.gov.sg/",
+      "auth": "none",
+      "free": "Keyless JSON image list + JPEG snapshots",
+      "limits": "Per data.gov.sg API limits",
+      "license": "Singapore Open Data Licence v1.0 (notice + link required)",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "nsw-livetraffic",
+      "name": "Transport for NSW Live Traffic cameras",
+      "layer": "Cameras & street-level",
+      "url": "https://opendata.transport.nsw.gov.au/dataset/live-traffic-cameras",
+      "auth": "none",
+      "free": "Open data camera list + images",
+      "limits": "Per Transport NSW open data",
+      "license": "CC BY 4.0 (attribution required)",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "drivebc",
+      "name": "DriveBC (British Columbia) cameras",
+      "layer": "Cameras & street-level",
+      "url": "https://www.drivebc.ca/",
+      "auth": "none",
+      "free": "Public camera list and images",
+      "limits": "Cache; per-site terms",
+      "license": "Open Government Licence — British Columbia (attribution)",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "ontario-511",
+      "name": "Ontario 511 cameras",
+      "layer": "Cameras & street-level",
+      "url": "https://511on.ca/",
+      "auth": "free_key",
+      "free": "Free developer key for 511 Ontario open data",
+      "limits": "Per 511 ON API terms",
+      "license": "Open Government Licence — Ontario",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "digitraffic-weathercams",
+      "name": "Fintraffic / Digitraffic weather camera images (Finland)",
+      "layer": "Cameras & street-level",
+      "url": "https://www.digitraffic.fi/en/road-traffic/#weathercameras",
+      "auth": "none",
+      "free": "Keyless JSON metadata + JPEG images",
+      "limits": "Gzip Accept-Encoding for API; Digitraffic-User header; cache images",
+      "license": "CC BY 4.0",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View",
+        "OSIRIS (Finland)"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "windy-webcams",
+      "name": "Windy Webcams API",
+      "layer": "Cameras & street-level",
+      "url": "https://api.windy.com/webcams/pricing",
+      "auth": "free_key",
+      "free": "Free API key: link/embed, image size limited, 15-minute URL validity, offset max 1,000",
+      "limits": "Free key limited to 1,000 webcams offset and link/embed use; paid plans for larger",
+      "license": "Windy API terms (attribution)",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": ""
+    },
+    {
+      "id": "youtube-data-api",
+      "name": "YouTube Data API v3 (live webcams)",
+      "layer": "Cameras & street-level",
+      "url": "https://developers.google.com/youtube/v3/determine_quota_cost",
+      "auth": "free_key",
+      "free": "Free API key; 10,000 units/day default quota",
+      "limits": "Quota units/day; live stream search costs extra; many official 24/7 webcams embeddable",
+      "license": "YouTube API Services terms",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": ""
+    },
+    {
+      "id": "mapillary",
+      "name": "Mapillary street-level imagery API",
+      "layer": "Cameras & street-level",
+      "url": "https://www.mapillary.com/developer",
+      "auth": "free_key",
+      "free": "Free client token; vector tiles, coverage, images",
+      "limits": "Token quota per terms; cache; attribution",
+      "license": "Imagery CC BY-SA 4.0; Mapillary API terms",
+      "commercial": "sharealike",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "kartaview",
+      "name": "KartaView (OpenStreetCam) API",
+      "layer": "Cameras & street-level",
+      "url": "https://kartaview.org/",
+      "auth": "none",
+      "free": "Keyless public API for coverage tiles and photos",
+      "limits": "Be gentle; no bulk download",
+      "license": "CC BY-SA 4.0",
+      "commercial": "sharealike",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "panoramax",
+      "name": "Panoramax federated street-level imagery API",
+      "layer": "Cameras & street-level",
+      "url": "https://panoramax.xyz/",
+      "auth": "none",
+      "free": "Keyless API: STAC search, coverage tiles, photos",
+      "limits": "Per instance; public API",
+      "license": "Per photo (mostly CC BY-SA 4.0 / Licence Ouverte 2.0)",
+      "commercial": "sharealike",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "wikimedia-commons",
+      "name": "Wikimedia Commons / Wikidata media APIs",
+      "layer": "Cameras & street-level",
+      "url": "https://commons.wikimedia.org/w/api.php",
+      "auth": "none",
+      "free": "Keyless MediaWiki APIs for photos and entity data",
+      "limits": "Use descriptive User-Agent; follow API etiquette; no bulk scraping",
+      "license": "Each file's free licence (CC BY / CC BY-SA / CC0 / public domain); Wikidata CC0",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "GEV uses Commons photos for vessel/aircraft cards via Wikidata."
+    },
+    {
+      "id": "gdelt",
+      "name": "GDELT 2.0 (DOC API, Events, GKG)",
+      "layer": "Conflict & events",
+      "url": "https://api.gdeltproject.org/api/v2/doc/doc",
+      "auth": "none",
+      "free": "Keyless JSON/CSV/HTML; 65-language global news, 15-min updates",
+      "limits": "One request every 5 seconds (HTTP 429 when exceeded); Events/GKG raw files on data.gdeltproject.org",
+      "license": "GDELT Terms: unrestricted academic/commercial/governmental use with citation and link",
+      "commercial": "attribution",
+      "used_by": [
+        "ARGOS ATLAS",
+        "God's Eye View"
+      ],
+      "notes": "ARGOS's AI intelligence feed cites GDELT; GEV uses GDELT events for its Conflicts news layer.",
+      "probe_url": "https://api.gdeltproject.org/api/v2/doc/doc?query=ukraine&mode=artlist&maxrecords=1&format=json",
+      "probe_method": "GET"
+    },
+    {
+      "id": "ucdp",
+      "name": "UCDP Georeferenced Event Dataset (GED) API",
+      "layer": "Conflict & events",
+      "url": "https://ucdp.uu.se/apidocs/",
+      "auth": "token",
+      "free": "Free API access token; georeferenced conflict events (UCDP GED)",
+      "limits": "Token header x-ucdp-access-token required; paged responses; API had a maintenance notice during checks",
+      "license": "UCDP datasets (CC BY 4.0; attribution) — verify per dataset",
+      "commercial": "attribution",
+      "used_by": [
+        "ARGOS ATLAS"
+      ],
+      "notes": "ARGOS uses ~6,000 historical UCDP conflict records; API returned 401 without token in our probe."
+    },
+    {
+      "id": "acled",
+      "name": "ACLED conflict data (myACLED API)",
+      "layer": "Conflict & events",
+      "url": "https://acleddata.com/acled-api-documentation",
+      "auth": "free_account",
+      "free": "Free myACLED account for non-commercial research/analysis; API access via account",
+      "limits": "Per myACLED access level; register with institutional email; API key replaced by myACLED login",
+      "license": "ACLED EULA: non-commercial/research use; commercial entities and government agencies need a licence",
+      "commercial": "noncommercial",
+      "used_by": [],
+      "notes": "Strong conflict-event dataset; not free for a commercial product without licence."
+    },
+    {
+      "id": "reliefweb-v2",
+      "name": "OCHA ReliefWeb API v2",
+      "layer": "Conflict & events",
+      "url": "https://apidoc.reliefweb.int/",
+      "auth": "approved_appname",
+      "free": "Free API; requires an approved appname (request via API docs); v1 retired (410)",
+      "limits": "Approved appname required (403 otherwise); rate limits by appname",
+      "license": "ReliefWeb terms (humanitarian information; attribution)",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": "Disasters, reports, jobs; v1 endpoints returned 410 during checks.",
+      "probe_url": "https://api.reliefweb.int/v2/disasters?appname=apex-isr-probe&limit=1",
+      "probe_method": "GET"
+    },
+    {
+      "id": "geoconfirmed",
+      "name": "GeoConfirmed API (verified conflict events)",
+      "layer": "Conflict & events",
+      "url": "https://geoconfirmed.org/openapi/v1.json",
+      "auth": "none",
+      "free": "Keyless read API (OpenAPI 3.1) + KMZ/CSV exports; verified geolocated events, ORBATs, gear catalogue",
+      "limits": "No key; send descriptive User-Agent; respect Cache-Control; contact team for bulk pulls",
+      "license": "Community data (attribution; check site terms)",
+      "commercial": "restricted",
+      "used_by": [
+        "ARGOS ATLAS"
+      ],
+      "notes": "ARGOS attributes its 1,500+ photo/video-verified events to GeoConfirmed.",
+      "probe_url": "https://geoconfirmed.org/api/Conflict",
+      "probe_method": "GET"
+    },
+    {
+      "id": "ofac-sdn",
+      "name": "US Treasury OFAC SDN List (CSV/XML)",
+      "layer": "Sanctions, entities & markets",
+      "url": "https://sanctionslist.ofac.treas.gov/Home/SdnList",
+      "auth": "none",
+      "free": "Keyless official CSV/XML files (SDN, consolidated, alt names, addresses)",
+      "limits": "Static downloads; refresh as OFAC publishes",
+      "license": "US Government public domain",
+      "commercial": "yes",
+      "used_by": [
+        "ARGOS ATLAS",
+        "OSIRIS"
+      ],
+      "notes": "ARGOS's 1,962 sanctioned vessels / 343 aircraft and OSIRIS RECON both use OFAC SDN.",
+      "probe_url": "https://www.treasury.gov/ofac/downloads/sdn.csv",
+      "probe_method": "GET"
+    },
+    {
+      "id": "un-sanctions",
+      "name": "UN Security Council Consolidated Sanctions List (XML)",
+      "layer": "Sanctions, entities & markets",
+      "url": "https://main.un.org/securitycouncil/en/content/un-sc-consolidated-list",
+      "auth": "none",
+      "free": "Keyless XML consolidated list",
+      "limits": "Static XML download",
+      "license": "UN public list (free reuse with attribution)",
+      "commercial": "attribution",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://scsanctions.un.org/resources/xml/en/consolidated.xml",
+      "probe_method": "GET"
+    },
+    {
+      "id": "uk-sanctions-list",
+      "name": "UK Sanctions List (OFSI / gov.uk)",
+      "layer": "Sanctions, entities & markets",
+      "url": "https://www.gov.uk/government/publications/the-uk-sanctions-list",
+      "auth": "none",
+      "free": "Keyless CSV/HTML list published on gov.uk",
+      "limits": "Periodic publications (CSV, ODT, HTML)",
+      "license": "Open Government Licence v3.0 (attribution)",
+      "commercial": "attribution",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://www.gov.uk/government/publications/the-uk-sanctions-list",
+      "probe_method": "GET"
+    },
+    {
+      "id": "eu-sanctions-list",
+      "name": "EU Consolidated Financial Sanctions List",
+      "layer": "Sanctions, entities & markets",
+      "url": "https://www.sanctionsmap.eu/",
+      "auth": "none",
+      "free": "Official EU consolidated list (XML/CSV via FID portal)",
+      "limits": "Dynamic download URLs/token; check EU sanctions map/FID pages",
+      "license": "EU reuse policy (attribution)",
+      "commercial": "attribution",
+      "used_by": [
+        "ARGOS ATLAS"
+      ],
+      "notes": "ARGOS lists EU among its four sanctions sources."
+    },
+    {
+      "id": "canada-sanctions",
+      "name": "Canada Consolidated Autonomous Sanctions List",
+      "layer": "Sanctions, entities & markets",
+      "url": "https://www.international.gc.ca/world-monde/international_relations-relations_internationales/sanctions/consolidated-consolide.aspx?lang=eng",
+      "auth": "none",
+      "free": "Keyless consolidated list (web + downloadable formats)",
+      "limits": "Periodic updates",
+      "license": "Open Government Licence — Canada",
+      "commercial": "attribution",
+      "used_by": [
+        "ARGOS ATLAS"
+      ],
+      "notes": "",
+      "probe_url": "https://www.international.gc.ca/world-monde/international_relations-relations_internationales/sanctions/consolidated-consolide.aspx?lang=eng",
+      "probe_method": "GET"
+    },
+    {
+      "id": "opensanctions",
+      "name": "OpenSanctions (bulk data + API)",
+      "layer": "Sanctions, entities & markets",
+      "url": "https://www.opensanctions.org/docs/",
+      "auth": "free_account",
+      "free": "Bulk data free non-commercial (CC BY-NC 4.0, no key); free API keys for journalists/nonprofits/academics/public-interest; business email gets trial",
+      "limits": "API paid for commercial; bulk data can be self-hosted with yente",
+      "license": "CC BY-NC 4.0 for free bulk; commercial licence required for for-profit use",
+      "commercial": "noncommercial",
+      "used_by": [
+        "OSIRIS"
+      ],
+      "notes": "OSIRIS mirrors OFAC SDN via a keyless ~7 MB OpenSanctions search index."
+    },
+    {
+      "id": "gleif-lei",
+      "name": "GLEIF LEI API (Legal Entity Identifier)",
+      "layer": "Sanctions, entities & markets",
+      "url": "https://www.gleif.org/en/lei-data/gleif-api",
+      "auth": "none",
+      "free": "Keyless REST API (LEI records, fuzzy matching, relationships)",
+      "limits": "No key; public API with fair-use limits",
+      "license": "GLEIF data CC0 1.0",
+      "commercial": "yes",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://api.gleif.org/api/v1/lei-records?page[size]=1",
+      "probe_method": "GET"
+    },
+    {
+      "id": "sec-edgar",
+      "name": "SEC EDGAR APIs (submissions, XBRL, full-text)",
+      "layer": "Sanctions, entities & markets",
+      "url": "https://www.sec.gov/search-filings/edgar-application-programming-interfaces",
+      "auth": "none",
+      "free": "Keyless JSON (submissions, companyfacts, frames) + full-text search",
+      "limits": "Declare User-Agent; max ~10 requests/second; fair access",
+      "license": "US Government public domain",
+      "commercial": "yes",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://data.sec.gov/submissions/CIK0000320193.json",
+      "probe_method": "GET"
+    },
+    {
+      "id": "companies-house",
+      "name": "UK Companies House API",
+      "layer": "Sanctions, entities & markets",
+      "url": "https://developer.company-information.service.gov.uk/",
+      "auth": "free_key",
+      "free": "Free API key (register an app); company profiles, filing history, officers, PSC",
+      "limits": "600 requests per 5 minutes per key",
+      "license": "Open Government Licence (attribution)",
+      "commercial": "attribution",
+      "used_by": [],
+      "notes": ""
+    },
+    {
+      "id": "world-bank",
+      "name": "World Bank Open Data API",
+      "layer": "Sanctions, entities & markets",
+      "url": "https://datahelpdesk.worldbank.org/knowledgebase/articles/889392",
+      "auth": "none",
+      "free": "Keyless JSON/XML country indicators, metadata",
+      "limits": "No key; paginate; be polite",
+      "license": "CC BY 4.0",
+      "commercial": "attribution",
+      "used_by": [
+        "ARGOS ATLAS"
+      ],
+      "notes": "ARGOS country cards cite World Bank indicators.",
+      "probe_url": "https://api.worldbank.org/v2/country/USA/indicator/NY.GDP.MKTP.CD?format=json&per_page=1",
+      "probe_method": "GET"
+    },
+    {
+      "id": "wikidata",
+      "name": "Wikidata / Wikipedia APIs",
+      "layer": "Sanctions, entities & markets",
+      "url": "https://www.wikidata.org/w/api.php",
+      "auth": "none",
+      "free": "Keyless SPARQL (query.wikidata.org) + MediaWiki APIs",
+      "limits": "Follow Wikidata query limits; descriptive User-Agent",
+      "license": "Wikidata CC0; Wikipedia CC BY-SA",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "alphavantage",
+      "name": "Alpha Vantage (stocks/FX)",
+      "layer": "Sanctions, entities & markets",
+      "url": "https://www.alphavantage.co/documentation/",
+      "auth": "free_key",
+      "free": "Free API key: 25 requests/day, 5/minute",
+      "limits": "25 req/day, 5/min on free tier",
+      "license": "Alpha Vantage terms (attribution; free non-commercial)",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": "Fallback for a live markets ticker; very low free quota."
+    },
+    {
+      "id": "finnhub",
+      "name": "Finnhub stock/crypto API",
+      "layer": "Sanctions, entities & markets",
+      "url": "https://finnhub.io/docs/api",
+      "auth": "free_key",
+      "free": "Free API key: 60 API calls/minute (US stocks, quotes, news)",
+      "limits": "60 calls/minute on free plan; some endpoints premium",
+      "license": "Finnhub terms",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": ""
+    },
+    {
+      "id": "osm-overpass",
+      "name": "OpenStreetMap Overpass API",
+      "layer": "Infrastructure",
+      "url": "https://wiki.openstreetmap.org/wiki/Overpass_API",
+      "auth": "none",
+      "free": "Keyless queries for power plants, substations, data centres, airports, submarine cables, ALPR, etc.",
+      "limits": "Public instances rate-limited; follow OSM usage policy; cache; use mirrors",
+      "license": "ODbL 1.0 (attribution + share-alike on derived DB)",
+      "commercial": "sharealike",
+      "used_by": [
+        "ARGOS ATLAS",
+        "God's Eye View"
+      ],
+      "notes": "Probe hit HTTP 502 on two mirrors during checks — retry/alternative mirrors; intended for targeted queries, not bulk.",
+      "probe_url": "https://overpass-api.de/api/status",
+      "probe_method": "GET"
+    },
+    {
+      "id": "osm-nominatim",
+      "name": "OpenStreetMap Nominatim geocoder",
+      "layer": "Infrastructure",
+      "url": "https://nominatim.org/release-docs/latest/api/Overview/",
+      "auth": "none",
+      "free": "Keyless geocoding/search",
+      "limits": "Abs max 1 request/second; User-Agent required; no autocomplete/bulk",
+      "license": "ODbL 1.0",
+      "commercial": "sharealike",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "",
+      "probe_url": "https://nominatim.openstreetmap.org/search?q=cairo&format=json&limit=1",
+      "probe_method": "GET"
+    },
+    {
+      "id": "wri-power-plants",
+      "name": "WRI Global Power Plant Database",
+      "layer": "Infrastructure",
+      "url": "https://datasets.wri.org/datasets/global-power-plant-database",
+      "auth": "none",
+      "free": "Free open dataset (download + data API on WRI Data Explorer)",
+      "limits": "Static dataset; refresh with new releases",
+      "license": "CC BY 4.0",
+      "commercial": "attribution",
+      "used_by": [
+        "ARGOS ATLAS"
+      ],
+      "notes": "World's open power-plant inventory; ARGOS's 34,936-plant layer matches this dataset's scale."
+    },
+    {
+      "id": "global-energy-monitor",
+      "name": "Global Energy Monitor (GEM) data downloads",
+      "layer": "Infrastructure",
+      "url": "https://globalenergymonitor.org/download-data",
+      "auth": "none",
+      "free": "Free open-access data: coal/gas/oil plants, mines, pipelines, renewables trackers",
+      "limits": "Static downloads; registration may be requested",
+      "license": "CC BY 4.0 unless noted",
+      "commercial": "attribution",
+      "used_by": [],
+      "notes": ""
+    },
+    {
+      "id": "grand-dams",
+      "name": "Global Reservoir and Dam Database (GRanD) / SEDAC",
+      "layer": "Infrastructure",
+      "url": "https://sedac.ciesin.columbia.edu/data/set/grand-v1-dams-rev01",
+      "auth": "none",
+      "free": "Free download with Earthdata/SEDAC login",
+      "limits": "Static dataset (~7,300 dams); registration required",
+      "license": "NASA SEDAC terms (free, attribution)",
+      "commercial": "attribution",
+      "used_by": [
+        "ARGOS ATLAS (dams)"
+      ],
+      "notes": "Potential source for ARGOS's 5,356-dam layer (not confirmed)."
+    },
+    {
+      "id": "telegeography-cables",
+      "name": "TeleGeography Submarine Cable Map data",
+      "layer": "Infrastructure",
+      "url": "https://www.submarinecablemap.com/",
+      "auth": "none",
+      "free": "Free map viewer; data licensing required for bulk reuse",
+      "limits": "Commercial licence needed; GEV bundles under a CC BY-NC-SA carve-out (non-commercial)",
+      "license": "CC BY-NC-SA 4.0 (per GEV) / commercial licence from TeleGeography",
+      "commercial": "noncommercial",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "No free API. OSM cable data via Overpass is an alternative for a coarse map."
+    },
+    {
+      "id": "gbfs",
+      "name": "GBFS bike-share feeds",
+      "layer": "Transit, routing & radio",
+      "url": "https://gbfs.org/",
+      "auth": "none",
+      "free": "Keyless JSON feeds (station status/information) from hundreds of operators",
+      "limits": "Per operator; cache; use discovery file",
+      "license": "Per-feed (usually attribution-only / open data)",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "",
+      "probe_url": "https://gbfs.citibikenyc.com/gbfs/gbfs.json",
+      "probe_method": "GET"
+    },
+    {
+      "id": "gtfs-rt-feeds",
+      "name": "Agency GTFS / GTFS-Realtime feeds",
+      "layer": "Transit, routing & radio",
+      "url": "https://mobilitydatabase.org/",
+      "auth": "none",
+      "free": "Keyless GTFS static + GTFS-RT vehicle positions from many transit agencies (Transitland/Mobility Database catalog)",
+      "limits": "Per-agency; keyless many, some need keys; licences vary (CC BY, OGL, ODbL, no licence)",
+      "license": "Per-feed (check each)",
+      "commercial": "restricted",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "GEV's Transit layer aggregates many city feeds; long tail in its DATA_SOURCES.md."
+    },
+    {
+      "id": "osrm-demo",
+      "name": "OSRM demo routing server",
+      "layer": "Transit, routing & radio",
+      "url": "https://project-osrm.org/docs/v5.24.0/api/",
+      "auth": "none",
+      "free": "Keyless driving/walking/cycling routes",
+      "limits": "Demo server fair use only; do not put in production",
+      "license": "ODbL data; OSRM BSD",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://router.project-osrm.org/route/v1/driving/31.24,30.04;31.25,30.05?overview=false",
+      "probe_method": "GET"
+    },
+    {
+      "id": "valhalla-fossgis",
+      "name": "Valhalla on FOSSGIS routing server",
+      "layer": "Transit, routing & radio",
+      "url": "https://valhalla1.openstreetmap.de/",
+      "auth": "none",
+      "free": "Keyless route/trace/isochrone API (OSM)",
+      "limits": "FOSSGIS usage policy; no heavy use; attribution",
+      "license": "ODbL 1.0 data; Valhalla MIT",
+      "commercial": "restricted",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "GEV's Directions layer uses Valhalla on the FOSSGIS server."
+    },
+    {
+      "id": "photon",
+      "name": "Photon geocoder (komoot)",
+      "layer": "Transit, routing & radio",
+      "url": "https://photon.komoot.io/",
+      "auth": "none",
+      "free": "Keyless geocoding/search (OSM)",
+      "limits": "Public instance fair use only; no bulk/heavy use",
+      "license": "ODbL 1.0 data",
+      "commercial": "restricted",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "",
+      "probe_url": "https://photon.komoot.io/api/?q=cairo&limit=1",
+      "probe_method": "GET"
+    },
+    {
+      "id": "radio-browser",
+      "name": "Radio Browser API",
+      "layer": "Transit, routing & radio",
+      "url": "https://all.api.radio-browser.info/",
+      "auth": "none",
+      "free": "Keyless worldwide radio station directory (~69k stations)",
+      "limits": "No key; use a mirror; be polite",
+      "license": "Directory data PDDL 1.0; individual streams have broadcaster terms",
+      "commercial": "attribution",
+      "used_by": [
+        "God's Eye View"
+      ],
+      "notes": "GEV's Radio layer (up to 750 stations, analog tuner).",
+      "probe_url": "https://all.api.radio-browser.info/json/stats",
+      "probe_method": "GET"
+    },
+    {
+      "id": "nvd",
+      "name": "NIST National Vulnerability Database API 2.0",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://nvd.nist.gov/developers/vulnerabilities",
+      "auth": "none",
+      "free": "Keyless JSON CVE/CPE feeds; free API key raises limits",
+      "limits": "5 requests/30 s without key; 50 requests/30 s with free key",
+      "license": "US Government public domain",
+      "commercial": "yes",
+      "used_by": [
+        "OSIRIS"
+      ],
+      "notes": "",
+      "probe_url": "https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=1",
+      "probe_method": "GET"
+    },
+    {
+      "id": "cisa-kev",
+      "name": "CISA Known Exploited Vulnerabilities catalog",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+      "auth": "none",
+      "free": "Keyless JSON catalog",
+      "limits": "Static/simple JSON; refresh daily",
+      "license": "US Government public domain",
+      "commercial": "yes",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+      "probe_method": "GET"
+    },
+    {
+      "id": "first-epss",
+      "name": "FIRST EPSS API (Exploit Prediction Scoring System)",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://api.first.org/data/v1/epss",
+      "auth": "none",
+      "free": "Keyless JSON scores for CVEs",
+      "limits": "No key; public API with fair use",
+      "license": "FIRST EPSS terms (free; attribution)",
+      "commercial": "attribution",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://api.first.org/data/v1/epss?limit=1",
+      "probe_method": "GET"
+    },
+    {
+      "id": "shodan-internetdb",
+      "name": "Shodan InternetDB",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://internetdb.shodan.io/8.8.8.8",
+      "auth": "none",
+      "free": "Keyless host lookup: open ports, hostnames, tags, vulns",
+      "limits": "No API key; free; per-IP fair use",
+      "license": "Shodan terms (free endpoint)",
+      "commercial": "restricted",
+      "used_by": [
+        "OSIRIS (keyless fallback)"
+      ],
+      "notes": "",
+      "probe_url": "https://internetdb.shodan.io/8.8.8.8",
+      "probe_method": "GET"
+    },
+    {
+      "id": "crt-sh",
+      "name": "crt.sh Certificate Transparency search",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://crt.sh/",
+      "auth": "none",
+      "free": "Keyless JSON certificate/subdomain search",
+      "limits": "Free; frequent timeouts/rate limits; be gentle",
+      "license": "CT log data (public)",
+      "commercial": "yes",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://crt.sh/?q=example.com&output=json",
+      "probe_method": "GET"
+    },
+    {
+      "id": "rdap",
+      "name": "RDAP (Registration Data Access Protocol) bootstrap",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://rdap.org/",
+      "auth": "none",
+      "free": "Keyless domain/IP/ASN registration lookups; structured JSON",
+      "limits": "Per-registry rate limits; use rdap.org bootstrap",
+      "license": "Registry data (public records; ToS vary)",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://rdap.org/domain/example.com",
+      "probe_method": "GET"
+    },
+    {
+      "id": "ripestat",
+      "name": "RIPEstat Data API",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://stat.ripe.net/",
+      "auth": "none",
+      "free": "Keyless IP/ASN/BGP/prefix/country routing data",
+      "limits": "No key; fair use",
+      "license": "RIPE NCC terms (attribution)",
+      "commercial": "attribution",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://stat.ripe.net/data/country-resource-list/data.json?resource=US",
+      "probe_method": "GET"
+    },
+    {
+      "id": "cloudflare-doh",
+      "name": "Cloudflare DNS-over-HTTPS (and Google DoH)",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://developers.cloudflare.com/1.1.1.1/encryption/dns-over-https/",
+      "auth": "none",
+      "free": "Keyless DNS resolution (JSON or wireformat)",
+      "limits": "Requires Accept: application/dns-json for JSON; fair use",
+      "license": "Public DNS resolver terms",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://cloudflare-dns.com/dns-query?name=example.com&type=A",
+      "probe_method": "GET",
+      "probe_headers": {
+        "Accept": "application/dns-json"
+      }
+    },
+    {
+      "id": "github-api",
+      "name": "GitHub REST API",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://docs.github.com/en/rest",
+      "auth": "none",
+      "free": "Keyless 60 req/hour per IP; free token 5,000 req/hour",
+      "limits": "60 req/hour unauthenticated; 5,000 req/hour authenticated",
+      "license": "Public data; GitHub API terms",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": "",
+      "probe_url": "https://api.github.com/rate_limit",
+      "probe_method": "GET"
+    },
+    {
+      "id": "otx",
+      "name": "AlienVault OTX (Open Threat Exchange) API",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://otx.alienvault.com/api",
+      "auth": "free_key",
+      "free": "Free account + API key; pulses, indicators",
+      "limits": "Per OTX API fair use",
+      "license": "OTX terms (free account)",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": ""
+    },
+    {
+      "id": "urlscan",
+      "name": "urlscan.io API",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://urlscan.io/docs/api/",
+      "auth": "free_key",
+      "free": "Free API key with limited daily scans/lookups",
+      "limits": "Free tier: limited searches/scans per day; non-commercial",
+      "license": "urlscan.io terms",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": ""
+    },
+    {
+      "id": "abusech",
+      "name": "abuse.ch (URLhaus, MalwareBazaar, ThreatFox)",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://abuse.ch/",
+      "auth": "free_key",
+      "free": "Free Auth-Key for API access to URLhaus/MalwareBazaar/ThreatFox",
+      "limits": "Per abuse.ch fair-use rules",
+      "license": "abuse.ch terms (free; attribution)",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": ""
+    },
+    {
+      "id": "abuseipdb",
+      "name": "AbuseIPDB API",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://www.abuseipdb.com/api.html",
+      "auth": "free_key",
+      "free": "Free API key: 1,000 checks/day",
+      "limits": "1,000 checks/day free; rate limits",
+      "license": "AbuseIPDB terms",
+      "commercial": "restricted",
+      "used_by": [],
+      "notes": ""
+    },
+    {
+      "id": "virustotal",
+      "name": "VirusTotal API v3",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://docs.virustotal.com/reference/overview",
+      "auth": "free_key",
+      "free": "Free API key for non-commercial use",
+      "limits": "500 requests/day, 4 requests/minute on free tier",
+      "license": "VirusTotal terms (non-commercial free tier)",
+      "commercial": "noncommercial",
+      "used_by": [],
+      "notes": ""
+    },
+    {
+      "id": "blockstream-esplora",
+      "name": "Blockstream Esplora API (Bitcoin)",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://blockstream.info/",
+      "auth": "none",
+      "free": "Keyless Bitcoin address/tx/block lookups",
+      "limits": "Public instance fair use",
+      "license": "Esplora/Blockstream terms",
+      "commercial": "restricted",
+      "used_by": [
+        "OSIRIS"
+      ],
+      "notes": "OSIRIS uses this for BTC wallet tracing."
+    },
+    {
+      "id": "blockscout",
+      "name": "Blockscout public Ethereum API",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://eth.blockscout.com/",
+      "auth": "none",
+      "free": "Keyless public Blockscout instance (ETH address/tx lookups)",
+      "limits": "Fair use",
+      "license": "Blockscout terms / instance terms",
+      "commercial": "restricted",
+      "used_by": [
+        "OSIRIS"
+      ],
+      "notes": "OSIRIS uses eth.blockscout.com for ETH tracing."
+    },
+    {
+      "id": "libphonenumber",
+      "name": "Google libphonenumber (offline)",
+      "layer": "Cyber / OSINT recon",
+      "url": "https://github.com/google/libphonenumber",
+      "auth": "none",
+      "free": "Offline library (no API); parse/validate phone numbers",
+      "limits": "Local compute",
+      "license": "Apache 2.0",
+      "commercial": "yes",
+      "used_by": [
+        "OSIRIS"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "gemini-api",
+      "name": "Google Gemini API (free tier)",
+      "layer": "AI / LLM",
+      "url": "https://ai.google.dev/gemini-api/docs/rate-limits",
+      "auth": "free_key",
+      "free": "Free API key with per-model free-tier rate limits",
+      "limits": "RPM/RPD/TPM limits vary by model and change; see current rate-limit docs",
+      "license": "Gemini API terms",
+      "commercial": "restricted",
+      "used_by": [
+        "OSIRIS (optional OI provider)",
+        "God's Eye View (optional)"
+      ],
+      "notes": "Used for AI summaries / voice; free tier quotas, not guaranteed for production."
+    },
+    {
+      "id": "groq",
+      "name": "Groq API (free tier)",
+      "layer": "AI / LLM",
+      "url": "https://console.groq.com/docs/rate-limits",
+      "auth": "free_key",
+      "free": "Free API key with rate-limited open-model inference",
+      "limits": "Free plan per-model requests/minute/day and tokens/day; see console",
+      "license": "Groq terms",
+      "commercial": "restricted",
+      "used_by": [
+        "OSIRIS (optional OI provider)"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "openrouter-free",
+      "name": "OpenRouter free models (`:free`)",
+      "layer": "AI / LLM",
+      "url": "https://openrouter.ai/docs/api-reference/limits",
+      "auth": "free_key",
+      "free": "Free API key; models suffixed ':free' at zero cost",
+      "limits": "Free-model rate limits change (roughly 20 req/min and a daily cap; higher with account credit)",
+      "license": "OpenRouter terms + model licences",
+      "commercial": "restricted",
+      "used_by": [
+        "OSIRIS (optional OI provider)"
+      ],
+      "notes": ""
+    },
+    {
+      "id": "ollama-local",
+      "name": "Ollama / llama.cpp / whisper.cpp (local)",
+      "layer": "AI / LLM",
+      "url": "https://ollama.com/",
+      "auth": "none",
+      "free": "Local open-weight models; no API key; no per-call cost",
+      "limits": "Your hardware; offline capable",
+      "license": "Ollama MIT; model licences vary; whisper.cpp MIT",
+      "commercial": "yes",
+      "used_by": [
+        "God's Eye View (optional local)"
+      ],
+      "notes": "Best privacy/air-gap option for an analyst assistant; also browser Web Speech API is free."
+    }
+  ],
+  "gaps": [
+    {
+      "layer": "Maritime (AIS)",
+      "gap": "Global real-time AIS",
+      "detail": "AISStream closes 31 Dec 2026 and is closed to new keys; AISHub requires feeding your own receiver; MarineCadastre is US bulk; Digitraffic is Finland only. Global live AIS needs a commercial licence or your own receiver network."
+    },
+    {
+      "layer": "Cameras & street-level",
+      "gap": "One API for 200k+ public cameras",
+      "detail": "ARGOS/GEV/OSIRIS aggregate official agency portals one by one (TfL, Caltrans, WSDOT, TxDOT, NYC DOT, HK, Singapore, NSW, Canada, Nordic...). No central free API; some agencies require data-sharing agreements or restrict use (NYC DOT, Houston TranStar, FL511 personal-use only)."
+    },
+    {
+      "layer": "Aviation (ADS-B)",
+      "gap": "Premium flight data / global historical",
+      "detail": "OpenSky is free for non-commercial use only (commercial licence needed); airplanes.live and FlightAware AeroAPI are paid; Flightradar24 has no public API. adsb.lol (ODbL) is the best keyless commercial-friendly live option."
+    },
+    {
+      "layer": "Conflict & events",
+      "gap": "Liveuamap conflict items / analyst feeds",
+      "detail": "Liveuamap API is paid (GEV treats it as a paid add-on). ACLED is non-commercial/commercial licence. UCDP needs a token and has historical data, not live updates."
+    },
+    {
+      "layer": "Sanctions, entities & markets",
+      "gap": "Forbes billionaire/wealth data and company connections",
+      "detail": "No official free API for Forbes lists; ARGOS likely combines public web data with licensed sources. OpenSanctions bulk is CC BY-NC; commercial use needs a licence."
+    },
+    {
+      "layer": "Imagery",
+      "gap": "High-resolution / SAR / on-demand satellite imagery",
+      "detail": "Sentinel-2/Landsat, NASA GIBS and Earth Search are free but coarse/frequent-delay; commercial high-res/SAR (Maxar, Planet, ICEYE) is paid."
+    },
+    {
+      "layer": "Infrastructure",
+      "gap": "Data centres, nuclear facilities, submarine cables",
+      "detail": "No comprehensive free API. OSM/Overpass covers some; TeleGeography cables are non-commercial (GEV carve-out); IAEA PRIS is web-only; data-centre inventories are private."
+    },
+    {
+      "layer": "Cyber / OSINT",
+      "gap": "Breach/search APIs",
+      "detail": "HaveIBeenPwned API is paid; Shodan full API is a paid membership (InternetDB subset is free); VirusTotal free tier is non-commercial."
+    },
+    {
+      "layer": "AI",
+      "gap": "Production-grade free LLM quota",
+      "detail": "Gemini/Groq/OpenRouter free tiers are rate-limited and terms-restricted; local Ollama/llama.cpp is the only unlimited free path."
+    }
+  ]
+}

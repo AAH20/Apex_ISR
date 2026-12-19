@@ -1,0 +1,475 @@
+{
+  "checked_at": "2026-12-19T10:33:58Z",
+  "catalog_generated_at": "2026-12-19",
+  "total": 47,
+  "http_200": 44,
+  "results": {
+    "celestrak-gp": {
+      "url": "https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=json",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json; charset=UTF-8",
+      "bytes_read": 7198,
+      "ms": 1171,
+      "sample": "[{\"OBJECT_NAME\":\"ISS (ZARYA)\",\"OBJECT_ID\":\"1998-067A\",\"EPOCH\":\"2026-12-19T03:01:34.896576\",\"MEAN_MOTION\":15.49920572,\"ECCENTRICITY\":0.00069193,\"INCLINATION\":51."
+    },
+    "wheretheiss": {
+      "url": "https://api.wheretheiss.at/v1/satellites/25544",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 314,
+      "ms": 2186,
+      "sample": "{\"name\":\"iss\",\"id\":25544,\"latitude\":-35.696707751292,\"longitude\":-177.64473557607,\"altitude\":432.78066260369,\"velocity\":27537.376138551,\"visibility\":\"eclipsed\","
+    },
+    "tle-api": {
+      "url": "https://tle.ivanstanojevic.me/api/tle/25544",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 374,
+      "ms": 450,
+      "sample": "{\"@context\":\"https:\\/\\/www.w3.org\\/ns\\/hydra\\/context.jsonld\",\"@id\":\"https:\\/\\/tle.ivanstanojevic.me\\/api\\/tle\\/25544\",\"@type\":\"Tle\",\"satelliteId\":25544,\"name\":"
+    },
+    "launch-library-2": {
+      "url": "https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=1",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 5955,
+      "ms": 912,
+      "sample": "{\"count\":475,\"next\":\"https://ll.thespacedevs.com/2.3.0/launches/upcoming/?limit=1&offset=1\",\"previous\":null,\"results\":[{\"id\":\"71b49ac5-941f-4804-9943-e934687791"
+    },
+    "nasa-eonet": {
+      "url": "https://eonet.gsfc.nasa.gov/api/v3/events?limit=1",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/rss+xml; charset=utf-8",
+      "bytes_read": 824,
+      "ms": 2316,
+      "sample": "{ \t\"title\": \"EONET Events\", \t\"description\": \"Natural events from EONET.\", \t\"link\": \"https://eonet.gsfc.nasa.gov/api/v3/events\", \t\"events\": [ \t\t{ \t\t\t\"id\": \"EONET"
+    },
+    "noaa-swpc": {
+      "url": "https://services.swpc.noaa.gov/json/planetary_k_index_1m.json",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 27925,
+      "ms": 298,
+      "sample": "[{\"time_tag\":\"2026-12-19T04:31:00\",\"kp_index\":1,\"estimated_kp\":1.00,\"kp\":\"1Z\"},{\"time_tag\":\"2026-12-19T04:32:00\",\"kp_index\":1,\"estimated_kp\":1.00,\"kp\":\"1Z\"},{\"t"
+    },
+    "usgs-earthquakes": {
+      "url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes_read": 65536,
+      "ms": 399,
+      "sample": "{\"type\":\"FeatureCollection\",\"metadata\":{\"generated\":1797676356000,\"url\":\"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson\",\"title\":\"USG"
+    },
+    "noaa-nhc": {
+      "url": "https://www.nhc.noaa.gov/CurrentStorms.json",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 24,
+      "ms": 215,
+      "sample": "{   \"activeStorms\": [] }"
+    },
+    "nasa-gibs": {
+      "url": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/1.0.0/WMTSCapabilities.xml",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "text/xml; charset=UTF-8",
+      "bytes_read": 65536,
+      "ms": 573,
+      "sample": "<Capabilities xmlns:ows='http://www.opengis.net/ows/1.1' version='1.0.0' xmlns:xlink='http://www.w3.org/1999/xlink' xmlns:xsi='http://www.w3.org/2001/XMLSchema-"
+    },
+    "element84-earth-search": {
+      "url": "https://earth-search.aws.element84.com/v1/collections",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes_read": 65536,
+      "ms": 1207,
+      "sample": "{\"collections\":[{\"type\":\"Collection\",\"id\":\"sentinel-2-pre-c1-l2a\",\"title\":\"Sentinel-2 Pre-Collection 1 Level-2A \",\"description\":\"Sentinel-2 Pre-Collection 1 Lev"
+    },
+    "noaa-nowcoast": {
+      "url": "https://nowcoast.noaa.gov/geoserver/observations/weather_radar/ows?service=WMS&request=GetCapabilities&version=1.1.1",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/vnd.ogc.wms_xml",
+      "bytes_read": 35292,
+      "ms": 2067,
+      "sample": "<?xml version=\"1.0\" encoding=\"UTF-8\"?> <!DOCTYPE WMT_MS_Capabilities SYSTEM \"https://nowcoast.noaa.gov/geoserver/observations/schemas/wms/1.1.1/WMS_MS_Capabilit"
+    },
+    "open-meteo": {
+      "url": "https://api.open-meteo.com/v1/forecast?latitude=30.04&longitude=31.24&current=temperature_2m",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes_read": 325,
+      "ms": 462,
+      "sample": "{\"latitude\":30.02866,\"longitude\":31.219194,\"generationtime_ms\":0.024318695068359375,\"utc_offset_seconds\":0,\"timezone\":\"GMT\",\"timezone_abbreviation\":\"GMT\",\"eleva"
+    },
+    "nws-api": {
+      "url": "https://api.weather.gov/alerts/active?area=CA",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/geo+json",
+      "bytes_read": 65536,
+      "ms": 900,
+      "sample": "{     \"@context\": [         \"https://geojson.org/geojson-ld/geojson-context.jsonld\",         {             \"@version\": \"1.1\",             \"wx\": \"https://api.wea"
+    },
+    "gdacs": {
+      "url": "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=EQ&limit=1",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes_read": 25820,
+      "ms": 915,
+      "sample": "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\",\"bbox\":[93.7797,32.3805,93.7797,32.3805],\"geometry\":{\"type\":\"Point\",\"coordinates\":[93.7797,32.3805]},\""
+    },
+    "who-don": {
+      "url": "https://www.who.int/api/news/diseaseoutbreaknews",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json; odata.metadata=minimal",
+      "bytes_read": 65536,
+      "ms": 326,
+      "sample": "{\"@odata.context\":\"http://www.who.int/api/news/$metadata#diseaseoutbreaknews(Id,LastModified,PublicationDate,DateCreated,IncludeInSitemap,SystemSourceKey,UrlNam"
+    },
+    "opensky": {
+      "url": "https://opensky-network.org/api/states/all?lamin=30&lomin=31&lamax=31&lomax=32",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 33,
+      "ms": 309,
+      "sample": "{\"time\":1797676404,\"states\":null}"
+    },
+    "adsb-lol": {
+      "url": "https://api.adsb.lol/v2/point/51.5/0.0/250",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 65536,
+      "ms": 555,
+      "sample": "{\"ac\":[ {\"hex\":\"4006c4\",\"type\":\"adsb_icao\",\"flight\":\"BAW252N \",\"r\":\"G-VIIS\",\"t\":\"B772\",\"alt_baro\":39000,\"alt_geom\":37725,\"gs\":513.2,\"ias\":263,\"tas\":494,\"mach\":0"
+    },
+    "faa-nas-status": {
+      "url": "https://nasstatus.faa.gov/api/airport-status-information",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/xml",
+      "bytes_read": 1649,
+      "ms": 248,
+      "sample": "<AIRPORT_STATUS_INFORMATION><Update_Time>Sat Dec 19 10:32:50 2026 GMT</Update_Time><Dtd_File>http://www.fly.faa.gov/AirportStatus.dtd</Dtd_File><Delay_type><Nam"
+    },
+    "ourairports": {
+      "url": "https://ourairports.com/data/airports.csv",
+      "method": "HEAD",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "text/csv; charset=utf-8",
+      "bytes_read": 65536,
+      "ms": 735,
+      "sample": "\"id\",\"ident\",\"type\",\"name\",\"latitude_deg\",\"longitude_deg\",\"elevation_ft\",\"continent\",\"iso_country\",\"iso_region\",\"municipality\",\"scheduled_service\",\"icao_code\",\""
+    },
+    "digitraffic-ais": {
+      "url": "https://meri.digitraffic.fi/api/ais/v1/vessels?from=0",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json;charset=UTF-8",
+      "bytes_read": 0,
+      "ms": 580,
+      "sample": ""
+    },
+    "tfl-jamcams": {
+      "url": "https://api.tfl.gov.uk/Place/Type/JamCam",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes_read": 65536,
+      "ms": 431,
+      "sample": "[{\"$type\":\"Tfl.Api.Presentation.Entities.Place, Tfl.Api.Presentation.Entities\",\"id\":\"JamCams_00002.00865\",\"url\":\"/Place/JamCams_00002.00865\",\"commonName\":\"A406 "
+    },
+    "caltrans-cctv": {
+      "url": "https://cwwp2.dot.ca.gov/data/d3/cctv/cctvStatusD03.json",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 65536,
+      "ms": 1454,
+      "sample": "{  \"data\":  [    {      \"cctv\":      {        \"index\": \"1\",        \"recordTimestamp\":        {          \"recordDate\": \"2026-09-18\",          \"recordTime\": \"15:4"
+    },
+    "gdelt": {
+      "url": "https://api.gdeltproject.org/api/v2/doc/doc?query=ukraine&mode=artlist&maxrecords=1&format=json",
+      "method": "GET",
+      "ok": false,
+      "http_status": 429,
+      "error": "HTTP 429 Too Many Requests",
+      "ms": 11907,
+      "sample": "Please limit requests to one every 5 seconds or contact kalev.leetaru5@gmail.com for larger queries. All high-traffic users should switch to our ngrams dataset:"
+    },
+    "reliefweb-v2": {
+      "url": "https://api.reliefweb.int/v2/disasters?appname=apex-isr-probe&limit=1",
+      "method": "GET",
+      "ok": false,
+      "http_status": 403,
+      "error": "HTTP 403 Forbidden",
+      "ms": 511,
+      "sample": "{\"status\":403,\"time\":10,\"error\":{\"type\":\"AccessDeniedHttpException\",\"message\":\"You are not using an approved appname. Kindly request an appname from ReliefWeb h"
+    },
+    "geoconfirmed": {
+      "url": "https://geoconfirmed.org/api/Conflict",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes_read": 4893,
+      "ms": 371,
+      "sample": "[{\"order\":0,\"name\":\"World\",\"shortName\":\"World\",\"code\":\"World\",\"url\":\"world\",\"startDate\":\"2023-01-01T00:00:00\",\"endDate\":null,\"isPrivate\":false,\"showInMentions\":"
+    },
+    "ofac-sdn": {
+      "url": "https://www.treasury.gov/ofac/downloads/sdn.csv",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "text/csv",
+      "bytes_read": 65536,
+      "ms": 12292,
+      "sample": "36,\"AEROCARIBBEAN AIRLINES\",-0- ,\"CUBA\",-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- \r 173,\"ANGLO-CARIBBEAN CO., LTD.\",-0- ,\"CUBA\",-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,-0- ,"
+    },
+    "un-sanctions": {
+      "url": "https://scsanctions.un.org/resources/xml/en/consolidated.xml",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/xml",
+      "bytes_read": 65536,
+      "ms": 1703,
+      "sample": "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?> <CONSOLIDATED_LIST xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\""
+    },
+    "uk-sanctions-list": {
+      "url": "https://www.gov.uk/government/publications/the-uk-sanctions-list",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "bytes_read": 65536,
+      "ms": 1285,
+      "sample": "<!DOCTYPE html> <html class=\"govuk-template\" lang=\"en\">   <head>     <meta charset=\"utf-8\">     <title lang=\"en\">The UK Sanctions List - GOV.UK</title>      <sc"
+    },
+    "canada-sanctions": {
+      "url": "https://www.international.gc.ca/world-monde/international_relations-relations_internationales/sanctions/consolidated-consolide.aspx?lang=eng",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "text/html; charset=utf-8",
+      "bytes_read": 34709,
+      "ms": 1132,
+      "sample": "<!DOCTYPE html>  <html class=\"no-js\" lang=\"en\" dir=\"ltr\">    <head>      <meta charset=\"utf-8\">      <!-- IW --><!--<iw_root><iw><iw_components><iw_component ty"
+    },
+    "gleif-lei": {
+      "url": "https://api.gleif.org/api/v1/lei-records?page[size]=1",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/vnd.api+json",
+      "bytes_read": 2846,
+      "ms": 342,
+      "sample": "{\"meta\":{\"goldenCopy\":{\"publishDate\":\"2026-12-19T00:00:00Z\"},\"pagination\":{\"currentPage\":1,\"perPage\":1,\"from\":1,\"to\":1,\"total\":3533883,\"lastPage\":3533883}},\"lin"
+    },
+    "sec-edgar": {
+      "url": "https://data.sec.gov/submissions/CIK0000320193.json",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 65536,
+      "ms": 636,
+      "sample": "{\"cik\":\"0000320193\",\"entityType\":\"operating\",\"sic\":\"3571\",\"sicDescription\":\"Electronic Computers\",\"ownerOrg\":\"06 Technology\",\"insiderTransactionForOwnerExists\":"
+    },
+    "world-bank": {
+      "url": "https://api.worldbank.org/v2/country/USA/indicator/NY.GDP.MKTP.CD?format=json&per_page=1",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json;charset=utf-8",
+      "bytes_read": 302,
+      "ms": 258,
+      "sample": "[{\"page\":1,\"pages\":66,\"per_page\":1,\"total\":66,\"sourceid\":\"2\",\"lastupdated\":\"2026-12-16\"},[{\"indicator\":{\"id\":\"NY.GDP.MKTP.CD\",\"value\":\"GDP (current US$)\"},\"coun"
+    },
+    "osm-overpass": {
+      "url": "https://overpass-api.de/api/status",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "text/plain; charset=utf-8",
+      "bytes_read": 210,
+      "ms": 30589,
+      "sample": "Connected as: 3298239274 Current time: 2026-12-19T10:33:58Z Announced endpoint: gall.openstreetmap.de/ Rate limit: 2 2 slots available now. Currently running qu"
+    },
+    "osm-nominatim": {
+      "url": "https://nominatim.openstreetmap.org/search?q=cairo&format=json&limit=1",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes_read": 415,
+      "ms": 249,
+      "sample": "[{\"place_id\":430921998,\"licence\":\"Data \u00a9 OpenStreetMap contributors, ODbL 1.0. http://osm.org/copyright\",\"osm_type\":\"relation\",\"osm_id\":5466227,\"lat\":\"30.044387"
+    },
+    "gbfs": {
+      "url": "https://gbfs.citibikenyc.com/gbfs/gbfs.json",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 3619,
+      "ms": 599,
+      "sample": "{\"data\": {\"en\": {\"feeds\": [{\"name\": \"gbfs\", \"url\": \"https://gbfs.lyft.com/gbfs/1.1/bkn/gbfs.json\"}, {\"name\": \"ebikes_at_stations\", \"url\": \"https://gbfs.lyft.com"
+    },
+    "osrm-demo": {
+      "url": "https://router.project-osrm.org/route/v1/driving/31.24,30.04;31.25,30.05?overview=false",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json; charset=UTF-8",
+      "bytes_read": 621,
+      "ms": 285,
+      "sample": "{\"code\":\"Ok\",\"routes\":[{\"legs\":[{\"steps\":[],\"weight\":196.6,\"summary\":\"\",\"duration\":196.6,\"distance\":3098}],\"weight_name\":\"routability\",\"weight\":196.6,\"duration\""
+    },
+    "photon": {
+      "url": "https://photon.komoot.io/api/?q=cairo&limit=1",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 427,
+      "ms": 412,
+      "sample": "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\",\"properties\":{\"osm_type\":\"R\",\"osm_id\":126071,\"osm_key\":\"place\",\"osm_value\":\"village\",\"type\":\"city\",\"na"
+    },
+    "radio-browser": {
+      "url": "https://all.api.radio-browser.info/json/stats",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 199,
+      "ms": 429,
+      "sample": "{\"supported_version\":1,\"software_version\":\"0.8.12\",\"status\":\"OK\",\"stations\":69400,\"stations_broken\":115,\"tags\":12308,\"clicks_last_hour\":16553,\"clicks_last_day\":"
+    },
+    "nvd": {
+      "url": "https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=1",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 2517,
+      "ms": 733,
+      "sample": "{\"resultsPerPage\":1,\"startIndex\":0,\"totalResults\":450204,\"format\":\"NVD_CVE\",\"version\":\"2.0\",\"timestamp\":\"2026-12-19T10:33:28.857\",\"vulnerabilities\":[{\"cve\":{\"id"
+    },
+    "cisa-kev": {
+      "url": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 65536,
+      "ms": 517,
+      "sample": "{     \"title\": \"CISA Catalog of Known Exploited Vulnerabilities\",     \"catalogVersion\": \"2026.12.18\",     \"dateReleased\": \"2026-12-18T19:46:51.5617Z\",     \"coun"
+    },
+    "first-epss": {
+      "url": "https://api.first.org/data/v1/epss?limit=1",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes_read": 206,
+      "ms": 243,
+      "sample": "{\"status\":\"OK\",\"status-code\":200,\"version\":\"1.0\",\"access\":\"public\",\"total\":430243,\"offset\":0,\"limit\":1,\"data\":[{\"cve\":\"CVE-2026-99999\",\"epss\":\"0.007880000\",\"per"
+    },
+    "shodan-internetdb": {
+      "url": "https://internetdb.shodan.io/8.8.8.8",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 125,
+      "ms": 282,
+      "sample": "{\"cpes\":[],\"hostnames\":[\"dns.google\",\"vpnfr.damartex.net\"],\"ip\":\"8.8.8.8\",\"ports\":[53,443],\"tags\":[\"http3\",\"pqc\"],\"vulns\":[]}"
+    },
+    "crt-sh": {
+      "url": "https://crt.sh/?q=example.com&output=json",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json",
+      "bytes_read": 28454,
+      "ms": 408,
+      "sample": "[{\"issuer_ca_id\":409703,\"issuer_name\":\"C=NL, O=eMudhra BV, CN=EM DV TLS CA - G3B\",\"common_name\":\"emudhra-lab.example.com\",\"name_value\":\"emudhra-lab.example.com\""
+    },
+    "rdap": {
+      "url": "https://rdap.org/domain/example.com",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/rdap+json",
+      "bytes_read": 2440,
+      "ms": 487,
+      "sample": "{\"objectClassName\":\"domain\",\"handle\":\"2336799_DOMAIN_COM-VRSN\",\"ldhName\":\"EXAMPLE.COM\",\"links\":[{\"value\":\"https:\\/\\/rdap.verisign.com\\/com\\/v1\\/domain\\/example."
+    },
+    "ripestat": {
+      "url": "https://stat.ripe.net/data/country-resource-list/data.json?resource=US",
+      "method": "GET",
+      "ok": false,
+      "http_status": 502,
+      "error": "HTTP 502 Bad Gateway",
+      "ms": 20854,
+      "sample": "<html>\r <head><title>502 Bad Gateway</title></head>\r <body>\r <center><h1>502 Bad Gateway</h1></center>\r <hr><center>nginx</center>\r </body>\r </html>"
+    },
+    "cloudflare-doh": {
+      "url": "https://cloudflare-dns.com/dns-query?name=example.com&type=A",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/dns-json",
+      "bytes_read": 249,
+      "ms": 287,
+      "sample": "{\"Status\":0,\"TC\":false,\"RD\":true,\"RA\":true,\"AD\":true,\"CD\":false,\"Question\":[{\"name\":\"example.com\",\"type\":1}],\"Answer\":[{\"name\":\"example.com\",\"type\":1,\"TTL\":72,\""
+    },
+    "github-api": {
+      "url": "https://api.github.com/rate_limit",
+      "method": "GET",
+      "ok": true,
+      "http_status": 200,
+      "content_type": "application/json; charset=utf-8",
+      "bytes_read": 424,
+      "ms": 356,
+      "sample": "{\"resources\":{\"code_search\":{\"limit\":60,\"remaining\":58,\"reset\":1797679537,\"used\":2},\"core\":{\"limit\":60,\"remaining\":58,\"reset\":1797679537,\"used\":2},\"graphql\":{\"l"
+    }
+  }
+}
