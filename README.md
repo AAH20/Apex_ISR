@@ -4,7 +4,7 @@ Open sensor-fusion and orbital-analysis toolkit: TLE parsing, SGP4/SDP4 propagat
 conjunction analysis, Kalman filtering, track management, cross-INT entity resolution
 and threat assessment — usable as a Python library, an HTTP API, a CLI and an MCP server.
 
-**593 tests** · **Python 3.10–3.12** · **numpy + sgp4 + FastAPI** · **AGPL-3.0**
+**616 tests** · **Python 3.10–3.12** · **numpy + sgp4 + FastAPI** · **AGPL-3.0**
 
 ---
 
@@ -14,6 +14,7 @@ and threat assessment — usable as a Python library, an HTTP API, a CLI and an 
 - [What is not implemented yet](#what-is-not-implemented-yet)
 - [Install](#install)
 - [HTTP API](#http-api)
+- [Console UI](#console-ui)
 - [CLI](#cli)
 - [MCP server](#mcp-server)
 - [Docker](#docker)
@@ -41,7 +42,7 @@ and threat assessment — usable as a Python library, an HTTP API, a CLI and an 
 | `isr` | `dissemination.py` | Product generation, formatting, priority routing, coalition sharing and classification handling |
 | `isr` | `threat.py` | Weighted threat scoring, intent inference, behavior patterns, alert generation |
 | `isr` | `cot.py` | Cursor-on-Target (CoT) v2.0 XML event encoding for TAK-family clients |
-| `apex_isr` | `api.py`, `landing.py`, `cli.py`, `mcp_server.py`, `service.py`, `schemas.py` | FastAPI service (HTML console at `/`), `apex-isr` CLI, MCP stdio server and shared service functions |
+| `apex_isr` | `api.py`, `landing.py`, `static/`, `cli.py`, `mcp_server.py`, `service.py`, `schemas.py` | FastAPI service + self-contained console at `/` (static assets under `/assets`), `apex-isr` CLI, MCP stdio server and shared service functions |
 
 ## What is not implemented yet
 
@@ -49,7 +50,7 @@ This is stated explicitly so nobody plans around capabilities that do not exist:
 
 - Particle filter, IMM, JPDA / MHT / GNN data association
 - STANAG 4607 formatting
-- Persistent storage, authentication, multi-tenancy and a graphical user interface
+- Persistent storage, authentication and multi-tenancy (the `/` console is an unauthenticated client of the same API)
 - INT sources beyond the six listed (there is no FININT module)
 
 `GET /v1/info` (and `apex-isr info`) returns this same capability inventory.
@@ -83,19 +84,20 @@ apex-isr serve --host 127.0.0.1 --port 8000
 uvicorn apex_isr.api:app --host 127.0.0.1 --port 8000
 ```
 
-Interactive OpenAPI docs at `http://127.0.0.1:8000/docs`. `GET /` serves a self-contained
-HTML console (inline CSS/JS, no external requests) with links to the docs and live
-propagate / CoT forms.
+Interactive OpenAPI docs at `http://127.0.0.1:8000/docs`. `GET /` serves the console UI
+(one self-contained page, assets under `/assets`, no external requests) — see
+[Console UI](#console-ui).
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/` | HTML landing console (capabilities, docs links, live propagate and CoT forms) |
+| `GET` | `/` | Console UI (orbital globe, catalog, screening, threat, entities, CoT, API console) |
 | `GET` | `/health` | Liveness probe |
 | `GET` | `/v1/info` | Version, capabilities, explicit not-implemented list |
+| `GET` | `/v1/catalog` | Bundled CelesTrak demo catalog (16 real element sets, provenance metadata) |
 | `POST` | `/v1/tle/parse` | Parse a TLE pair into orbital elements |
-| `POST` | `/v1/propagate` | SGP4/SDP4 propagation at requested times (minutes since epoch) |
+| `POST` | `/v1/propagate` | SGP4/SDP4 propagation at requested times (minutes since epoch); `geodetic: true` adds sub-satellite `latitude_deg`, `longitude_deg`, `altitude_km` |
 | `POST` | `/v1/conjunction` | Conjunction analysis for two ECI state vectors (m, m/s); returns CDM dict, CCSDS-style text and `cdm_kvn` |
-| `POST` | `/v1/screen` | Pairwise screening of a TLE catalog over a time window |
+| `POST` | `/v1/screen` | Pairwise screening of a TLE catalog over a time window; every object is propagated to the latest element epoch (returned as `reference_epoch_utc`) before comparison |
 | `POST` | `/v1/threat/assess` | Threat score, intent, behavior pattern and alert for a track |
 | `POST` | `/v1/entities/resolve` | Resolve multi-INT observations into entities with confidence |
 | `POST` | `/v1/format/cot` | Encode a track as a Cursor-on-Target (CoT) v2.0 XML event |
@@ -114,6 +116,40 @@ curl -s -X POST http://127.0.0.1:8000/v1/propagate \
 
 Invalid input (bad checksum, malformed TLE, unknown INT source) returns HTTP 422 with a
 `detail` message.
+
+---
+
+## Console UI
+
+`GET /` serves a single-page console built from `src/apex_isr/static/` (vanilla ES
+modules + Canvas 2D, no framework, no CDN, no external requests):
+
+- **Overview** — orthographic globe (Natural Earth land, graticule, night terminator
+  from the solar position, ground tracks, sub-satellite markers), time-offset slider,
+  inspector and data provenance.
+- **Catalog** — search and regime filter over the bundled CelesTrak snapshot, live
+  altitude at the selected time offset, locate on globe and prefill CoT.
+- **Conjunctions** — screening parameters → events table → **Analyze CDM** refines the
+  closest approach from epoch-aligned propagated states and renders the CCSDS-style
+  KVN message.
+- **Threat** — range sliders and presets → gauge, alert and indicators.
+- **Entities** — observations JSON → resolved entity cards with confidence meters.
+- **CoT export** — form prefilled from the selected object's sub-satellite point.
+- **API reference** — endpoint list from `/openapi.json` plus a live request console.
+
+Keyboard and accessibility: `⌘K` / `Ctrl+K` opens the command palette (views, objects,
+actions); the globe is focusable (arrow keys rotate, `+`/`-` zoom, `R` or double-click
+resets); skip link, focus rings, semantic landmarks and ARIA labels throughout; motion
+tokens collapse to 1 ms under `prefers-reduced-motion`.
+
+`scripts/ui_smoke.mjs` (Node ≥ 22 + local Chrome, no npm dependencies) drives the
+console over the DevTools protocol: boot, screening + CDM, threat presets, entities,
+CoT, API console, command palette, and a horizontal-overflow/clipping gate at
+320/390/768/1024/1440/1920 across all views:
+
+```bash
+node scripts/ui_smoke.mjs http://127.0.0.1:8000 --shots ./ui-shots
+```
 
 ---
 
@@ -163,7 +199,7 @@ service.
 ## Hosted deployment (Render free tier)
 
 On each `v*` tag `.github/workflows/publish.yml` builds a multi-arch (`linux/amd64`,
-`linux/arm64`) image and pushes it to `ghcr.io/aah20/apex-isr` (public; tags `0.3.1`, `0.3`,
+`linux/arm64`) image and pushes it to `ghcr.io/aah20/apex-isr` (public; tags `0.4.0`, `0.4`,
 `latest`). `render.yaml` is the Blueprint for a free Render web service (512 MB, spins down
 after 15 minutes idle, `healthCheckPath: /health`, region `frankfurt`).
 
@@ -285,7 +321,7 @@ The evolution dimension (`evaluation/evolve.py`) runs a 16-generation genetic se
 
 ## Test suite
 
-**593 tests** collected across 16 active files (plus `tests/_unimplemented/`, which is
+**616 tests** collected across 17 active files (plus `tests/_unimplemented/`, which is
 quarantined via `norecursedirs` and excluded from collection). Coverage is **91.6%** (line
 coverage over `src/`, measured with pytest-cov).
 
@@ -306,12 +342,13 @@ coverage over `src/`, measured with pytest-cov).
 | `tests/test_vallado.py` | 17 |
 | `tests/test_cot.py` | 25 |
 | `tests/test_deploy_render.py` | 18 |
-| `tests/test_landing.py` | 9 |
-| **Total** | **593** |
+| `tests/test_landing.py` | 21 |
+| `tests/test_catalog_and_geo.py` | 11 |
+| **Total** | **616** |
 
 ```bash
 pytest --cov=src --cov-report=term-missing --cov-fail-under=90
-ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py tests/test_deploy_render.py tests/test_landing.py evaluation benchmarks scripts
+ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py tests/test_deploy_render.py tests/test_landing.py tests/test_catalog_and_geo.py evaluation benchmarks scripts
 ```
 
 CI runs on Python 3.10, 3.11 and 3.12: editable install with `.[api,dev]`, ruff on the service

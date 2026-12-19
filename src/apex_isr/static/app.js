@@ -1,0 +1,1273 @@
+/* Apex ISR console — client for the same HTTP API the service exposes.
+   No framework, no external requests: ES module + fetch + Canvas 2D. */
+
+import { createGlobe } from './globe.js';
+
+const VIEWS = {
+  overview: 'Overview',
+  catalog: 'Catalog',
+  conjunctions: 'Conjunctions',
+  threat: 'Threat',
+  entities: 'Entities',
+  cot: 'CoT export',
+  api: 'API reference',
+};
+
+const SAMPLE_OBSERVATIONS = [
+  {
+    source: 'humint',
+    entity_type: 'person',
+    name: 'Alice Smith',
+    aliases: ['A. Smith'],
+    attributes: { role: 'courier' },
+    location: [30.0444, 31.2357],
+    reliability: 0.8,
+  },
+  {
+    source: 'sigint',
+    entity_type: 'person',
+    name: 'Alicia Smith',
+    attributes: { phone: '+20100' },
+    location: [30.05, 31.24],
+    reliability: 0.7,
+  },
+  { source: 'osint', entity_type: 'person', name: 'Alice Smith', aliases: ['A. Smith'] },
+  {
+    source: 'geoint',
+    entity_type: 'vehicle',
+    name: 'Truck 14',
+    attributes: { plate: 'ABC-1234' },
+    location: [30.06, 31.25],
+  },
+  { source: 'osint', entity_type: 'person', name: 'Bob Jones', attributes: { role: 'logistics' } },
+];
+
+const THREAT_PRESETS = {
+  approach: { speed: 760, bearing: 225, range: 0.35, altitude: 4000, hits: 8, size: 20, status: 'confirmed', maneuver: true },
+  loiter: { speed: 6, bearing: 90, range: 0.12, altitude: 300, hits: 4, size: 2, status: 'tentative', maneuver: false },
+  distant: { speed: 250, bearing: 10, range: 20, altitude: 9000, hits: 2, size: 1, status: 'unknown', maneuver: false },
+};
+
+const state = {
+  version: '',
+  view: 'overview',
+  catalog: null,
+  byId: new Map(),
+  positions: new Map(),
+  tracks: new Map(),
+  selectedId: null,
+  offsetMinutes: 0,
+  refEpochMs: 0,
+  filter: { text: '', regime: 'all' },
+  screen: null,
+  screenBusy: false,
+  screenToken: 0,
+  events: [],
+  kvn: '',
+  posToken: 0,
+  offsetTimer: 0,
+  openapiLoaded: false,
+  toastTimer: 0,
+  paletteItems: [],
+  paletteIndex: 0,
+};
+
+let globe = null;
+
+/* ── Helpers ─────────────────────────────────────────────────────────── */
+
+function q(id) {
+  return document.getElementById(id);
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function fmt(value, digits = 1) {
+  if (value === null || value === undefined || value === '') return '–';
+  const number = Number(value);
+  if (!Number.isFinite(number)) return '–';
+  return number.toFixed(digits);
+}
+
+function pad2(value) {
+  return String(value).padStart(2, '0');
+}
+
+function formatUtc(iso) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return String(iso ?? '–');
+  return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}-${pad2(date.getUTCDate())} ${pad2(date.getUTCHours())}:${pad2(date.getUTCMinutes())} UTC`;
+}
+
+function formatUtcPart(iso, withYear = false) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return String(iso ?? '–');
+  const month = pad2(date.getUTCMonth() + 1);
+  const day = pad2(date.getUTCDate());
+  const time = `${pad2(date.getUTCHours())}:${pad2(date.getUTCMinutes())}`;
+  return withYear ? `${date.getUTCFullYear()}-${month}-${day}` : `${month}-${day} ${time}`;
+}
+
+function offsetLabel(minutes = state.offsetMinutes) {
+  if (minutes === 0) return 'T+0';
+  return minutes > 0 ? `T+${minutes}` : `T-${Math.abs(minutes)}`;
+}
+
+function regimeClass(regime) {
+  return `badge badge-${String(regime || 'muted').toLowerCase()}`;
+}
+
+function toast(message, isError = false) {
+  const node = q('toast');
+  if (!node) return;
+  node.textContent = message;
+  node.classList.toggle('error', isError);
+  node.classList.add('show');
+  window.clearTimeout(state.toastTimer);
+  state.toastTimer = window.setTimeout(() => node.classList.remove('show'), 3200);
+}
+
+async function api(method, path, body) {
+  const init = { method, headers: { Accept: 'application/json' }, cache: 'no-store' };
+  if (body !== undefined) {
+    init.headers['Content-Type'] = 'application/json';
+    init.body = JSON.stringify(body);
+  }
+  let response;
+  try {
+    response = await fetch(path, init);
+  } catch (error) {
+    throw new Error(`Network error: ${error.message}`);
+  }
+  const text = await response.text();
+  let data = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+  if (!response.ok) {
+    let detail = text.slice(0, 300);
+    if (data && data.detail !== undefined) {
+      detail = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+    }
+    throw new Error(`HTTP ${response.status}: ${detail}`);
+  }
+  return data;
+}
+
+async function copyText(text, label) {
+  if (!text) {
+    toast('Nothing to copy', true);
+    return;
+  }
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      toast(`${label} copied`);
+      return;
+    }
+  } catch {
+    /* fall through to the legacy path */
+  }
+  const helper = document.createElement('textarea');
+  helper.value = text;
+  helper.setAttribute('readonly', '');
+  helper.style.position = 'fixed';
+  helper.style.opacity = '0';
+  document.body.appendChild(helper);
+  helper.select();
+  const ok = document.execCommand && document.execCommand('copy');
+  helper.remove();
+  toast(ok ? `${label} copied` : 'Copy blocked by the browser', !ok);
+}
+
+/* ── Health, info, catalog ───────────────────────────────────────────── */
+
+async function refreshHealth() {
+  const dot = q('api-dot');
+  const text = q('api-status-text');
+  try {
+    const health = await api('GET', '/health');
+    const ok = Boolean(health && health.status === 'ok');
+    dot.className = `dot ${ok ? 'ok' : 'down'}`;
+    text.textContent = ok ? `API online · v${health.version}` : 'API degraded';
+  } catch {
+    dot.className = 'dot down';
+    text.textContent = 'API unreachable';
+  }
+}
+
+function countRegimes(objects) {
+  const counts = { LEO: 0, MEO: 0, GEO: 0 };
+  for (const obj of objects) {
+    if (counts[obj.regime] !== undefined) counts[obj.regime] += 1;
+  }
+  return counts;
+}
+
+async function loadCatalog() {
+  const catalog = await api('GET', '/v1/catalog');
+  if (!catalog || !Array.isArray(catalog.objects)) throw new Error('Catalog response is malformed');
+  state.catalog = catalog;
+  state.byId = new Map(catalog.objects.map((obj) => [obj.id, obj]));
+  state.refEpochMs = Date.parse(catalog.epoch_end_utc || catalog.fetched_utc) || Date.now();
+  const counts = countRegimes(catalog.objects);
+
+  q('tile-objects').textContent = String(catalog.objects.length);
+  q('tile-regimes').textContent = `${counts.LEO} LEO · ${counts.MEO} MEO · ${counts.GEO} GEO`;
+  q('legend-leo').textContent = String(counts.LEO);
+  q('legend-meo').textContent = String(counts.MEO);
+  q('legend-geo').textContent = String(counts.GEO);
+  q('count-catalog').textContent = String(catalog.objects.length);
+  q('rail-epoch').textContent = `CelesTrak · ${counts.LEO} LEO / ${counts.MEO} MEO / ${counts.GEO} GEO`;
+
+  const epochDate = new Date(catalog.epoch_end_utc);
+  q('tile-epoch').textContent = formatUtcPart(catalog.epoch_end_utc, true);
+  q('tile-epoch-sub').textContent = Number.isNaN(epochDate.getTime())
+    ? ''
+    : `latest elset ${pad2(epochDate.getUTCHours())}:${pad2(epochDate.getUTCMinutes())} UTC`;
+
+  q('prov-source').textContent = catalog.source || 'CelesTrak';
+  q('prov-fetched').textContent = formatUtc(catalog.fetched_utc);
+  q('prov-epochs').textContent = `${formatUtcPart(catalog.epoch_start_utc)} → ${formatUtcPart(catalog.epoch_end_utc)} UTC`;
+  q('prov-note').textContent = catalog.note || '';
+
+  renderCatalog();
+}
+
+function filteredObjects() {
+  if (!state.catalog) return [];
+  const needle = state.filter.text.trim().toLowerCase();
+  return state.catalog.objects.filter((obj) => {
+    if (state.filter.regime !== 'all' && obj.regime !== state.filter.regime) return false;
+    if (!needle) return true;
+    return obj.name.toLowerCase().includes(needle) || String(obj.id).toLowerCase().includes(needle);
+  });
+}
+
+function renderCatalog() {
+  if (!state.catalog) return;
+  const rows = filteredObjects();
+  const total = state.catalog.objects.length;
+  q('catalog-count').textContent = rows.length === total ? `${total} objects` : `${rows.length} of ${total} objects`;
+  const body = q('catalog-rows');
+  const empty = q('catalog-empty');
+  if (!rows.length) {
+    body.innerHTML = '';
+    q('catalog-empty').textContent = 'No objects match this filter.';
+    empty.hidden = false;
+    return;
+  }
+  empty.hidden = true;
+  body.innerHTML = rows
+    .map((obj) => {
+      const pos = state.positions.get(obj.id);
+      const selectedClass = obj.id === state.selectedId ? ' aria-selected="true"' : '';
+      return (
+        `<tr data-id="${escapeHtml(obj.id)}"${selectedClass}>` +
+        `<td><span class="obj-name">${escapeHtml(obj.name)}</span><span class="obj-id">NORAD ${escapeHtml(obj.id)} · ${escapeHtml(obj.category || 'object')}</span></td>` +
+        `<td><span class="${regimeClass(obj.regime)}">${escapeHtml(obj.regime)}</span></td>` +
+        `<td class="num">${fmt(obj.inclination_deg, 2)}</td>` +
+        `<td class="num">${fmt(obj.period_minutes, 2)}</td>` +
+        `<td class="num" data-alt="${escapeHtml(obj.id)}">${pos ? fmt(pos.alt, 1) : '–'}</td>` +
+        `<td>${escapeHtml(formatUtc(obj.epoch_utc))}</td>` +
+        `<td><div class="actions">` +
+        `<button class="btn btn-sm" type="button" data-act="globe" data-id="${escapeHtml(obj.id)}">Globe</button>` +
+        `<button class="btn btn-sm" type="button" data-act="cot" data-id="${escapeHtml(obj.id)}">CoT</button>` +
+        `</div></td></tr>`
+      );
+    })
+    .join('');
+}
+
+function refreshCatalogAltitudes() {
+  for (const cell of document.querySelectorAll('#catalog-rows [data-alt]')) {
+    const pos = state.positions.get(cell.dataset.alt);
+    cell.textContent = pos ? fmt(pos.alt, 1) : '–';
+  }
+}
+
+/* ── Positions and globe ─────────────────────────────────────────────── */
+
+async function refreshPositions() {
+  if (!state.catalog) return;
+  const token = ++state.posToken;
+  const offset = state.offsetMinutes;
+  const refMs = state.refEpochMs;
+  const leading = [0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66, 72, 78, 84, 90, 96];
+
+  const results = await Promise.all(
+    state.catalog.objects.map(async (obj) => {
+      const base = (refMs - Date.parse(obj.epoch_utc)) / 60000 + offset;
+      try {
+        const res = await api('POST', '/v1/propagate', {
+          line1: obj.line1,
+          line2: obj.line2,
+          tsince_minutes: leading.map((delta) => base + delta),
+          geodetic: true,
+        });
+        return { id: obj.id, states: res.states };
+      } catch (error) {
+        return { id: obj.id, error: error.message };
+      }
+    })
+  );
+  if (token !== state.posToken) return;
+
+  const positions = new Map();
+  const tracks = new Map();
+  let failures = 0;
+  for (const item of results) {
+    if (!item.states || !item.states.length) {
+      failures += 1;
+      continue;
+    }
+    const first = item.states[0];
+    const speed = Math.hypot(...first.velocity_km_s);
+    positions.set(item.id, { lat: first.latitude_deg, lon: first.longitude_deg, alt: first.altitude_km, speed });
+    tracks.set(item.id, item.states.map((s) => ({ lat: s.latitude_deg, lon: s.longitude_deg })));
+  }
+  state.positions = positions;
+  state.tracks = tracks;
+  if (globe) globe.setData(state.catalog.objects, positions, tracks, refMs + offset * 60000);
+  refreshCatalogAltitudes();
+  renderInspector();
+  if (failures) toast(`${failures} object${failures > 1 ? 's' : ''} could not be propagated`, true);
+}
+
+function scheduleOffsetRefresh() {
+  window.clearTimeout(state.offsetTimer);
+  state.offsetTimer = window.setTimeout(refreshPositions, 160);
+}
+
+function selectObject(id) {
+  state.selectedId = id || null;
+  if (globe) globe.setSelected(state.selectedId);
+  renderInspector();
+  renderCatalog();
+}
+
+function renderInspector() {
+  const obj = state.selectedId ? state.byId.get(state.selectedId) : null;
+  const empty = q('inspector-empty');
+  const detail = q('inspector-detail');
+  const badge = q('inspector-badge');
+  if (!obj) {
+    empty.hidden = false;
+    detail.hidden = true;
+    badge.hidden = true;
+    return;
+  }
+  const pos = state.positions.get(obj.id);
+  empty.hidden = true;
+  detail.hidden = false;
+  badge.hidden = false;
+  badge.textContent = obj.regime;
+  badge.className = regimeClass(obj.regime);
+  detail.innerHTML =
+    `<div class="inspector-title"><span>${escapeHtml(obj.name)}</span></div>` +
+    `<div class="inspector-id">NORAD ${escapeHtml(obj.id)} · ${escapeHtml(obj.category || 'object')} · ${escapeHtml(offsetLabel())} min</div>` +
+    `<dl class="kv">` +
+    `<dt>Latitude</dt><dd>${pos ? `${fmt(pos.lat, 2)}°` : '–'}</dd>` +
+    `<dt>Longitude</dt><dd>${pos ? `${fmt(pos.lon, 2)}°` : '–'}</dd>` +
+    `<dt>Altitude</dt><dd>${pos ? `${fmt(pos.alt, 1)} km` : '–'}</dd>` +
+    `<dt>Speed</dt><dd>${pos ? `${fmt(pos.speed, 3)} km/s` : '–'}</dd>` +
+    `<dt>Inclination</dt><dd>${fmt(obj.inclination_deg, 2)}°</dd>` +
+    `<dt>Period</dt><dd>${fmt(obj.period_minutes, 2)} min</dd>` +
+    `<dt>Apogee × perigee</dt><dd>${fmt(obj.apogee_km, 0)} × ${fmt(obj.perigee_km, 0)} km</dd>` +
+    `<dt>Epoch</dt><dd>${escapeHtml(formatUtc(obj.epoch_utc))}</dd>` +
+    `</dl>` +
+    `<div class="row mt">` +
+    `<button class="btn btn-sm" type="button" data-inspector="globe">Center on globe</button>` +
+    `<button class="btn btn-sm" type="button" data-inspector="cot">Use in CoT</button>` +
+    `</div>`;
+}
+
+/* ── Conjunction screening ───────────────────────────────────────────── */
+
+function screenParams() {
+  const windowMinutes = Number(q('scr-window').value);
+  const stepMinutes = Number(q('scr-step').value);
+  const thresholdKm = Number(q('scr-threshold').value);
+  const hardBody = Number(q('scr-hbr').value);
+  if (!(windowMinutes > 0) || !(stepMinutes > 0) || !(thresholdKm > 0) || !(hardBody >= 0)) {
+    throw new Error('Screening parameters must be positive numbers.');
+  }
+  return { window_minutes: windowMinutes, step_minutes: stepMinutes, threshold_km: thresholdKm, hard_body_radius: hardBody };
+}
+
+function pairNames(event) {
+  const first = state.byId.get(String(event.object1));
+  const second = state.byId.get(String(event.object2));
+  return [first ? first.name : `#${event.object1}`, second ? second.name : `#${event.object2}`];
+}
+
+async function runScreen() {
+  if (!state.catalog) {
+    toast('Catalog is not loaded yet', true);
+    return;
+  }
+  if (state.screenBusy) return;
+  let params;
+  try {
+    params = screenParams();
+  } catch (error) {
+    toast(error.message, true);
+    return;
+  }
+  state.screenBusy = true;
+  const button = q('scr-submit');
+  button.disabled = true;
+  button.textContent = 'Screening…';
+  q('screen-runtime').textContent = 'screening…';
+  const token = ++state.screenToken;
+  try {
+    const started = performance.now();
+    const result = await api('POST', '/v1/screen', {
+      tles: state.catalog.objects.map((obj) => ({ line1: obj.line1, line2: obj.line2 })),
+      ...params,
+    });
+    if (token !== state.screenToken) return;
+    const elapsed = Math.round(performance.now() - started);
+    state.screen = result;
+    state.events = Array.isArray(result.conjunction_events) ? result.conjunction_events : [];
+    renderScreen(result, elapsed);
+    if (state.events.length) analyzeEvent(state.events[0]);
+  } catch (error) {
+    q('screen-runtime').textContent = 'failed';
+    toast(`Screening failed: ${error.message}`, true);
+  } finally {
+    if (token === state.screenToken) {
+      state.screenBusy = false;
+      button.disabled = false;
+      button.textContent = 'Screen catalog';
+    }
+  }
+}
+
+function renderScreen(result, elapsed) {
+  const events = state.events;
+  q('scr-pairs').textContent = String(result.pairs_screened);
+  q('scr-objects').textContent = `${result.objects_screened} objects`;
+  q('scr-samples').textContent = String(result.samples_per_object);
+  q('scr-events').textContent = String(events.length);
+  q('scr-events-sub').textContent = `≤ ${fmt(result.threshold_km, 1)} km over ${fmt(result.window_minutes, 0)} min`;
+
+  const epoch = new Date(result.reference_epoch_utc);
+  q('scr-epoch').textContent = Number.isNaN(epoch.getTime())
+    ? '–'
+    : `${epoch.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
+  q('scr-epoch-sub').textContent = Number.isNaN(epoch.getTime())
+    ? ''
+    : `${pad2(epoch.getUTCHours())}:${pad2(epoch.getUTCMinutes())} UTC · latest elset`;
+  q('screen-runtime').textContent = `computed in ${elapsed} ms · ${result.pairs_screened} pairs`;
+
+  q('count-events').textContent = String(events.length);
+  q('tile-events').textContent = String(events.length);
+  q('tile-events-scope').textContent = `≤ ${fmt(result.threshold_km, 0)} km`;
+  q('tile-events-sub').textContent = `over ${fmt(result.window_minutes, 0)} min from the reference epoch`;
+  if (events.length) {
+    const closest = events[0];
+    const [nameA, nameB] = pairNames(closest);
+    q('tile-closest').innerHTML = `${fmt(closest.miss_distance_km, 1)}<small>km</small>`;
+    q('tile-closest-sub').textContent = `${nameA} × ${nameB} · T+${fmt(closest.tca_minutes, 1)} min`;
+  } else {
+    q('tile-closest').textContent = 'none';
+    q('tile-closest-sub').textContent = 'no pair within threshold';
+  }
+
+  q('events-count').textContent = events.length ? `${events.length} event${events.length > 1 ? 's' : ''} · ≤ ${fmt(result.threshold_km, 1)} km` : '0 events';
+  const empty = q('events-empty');
+  const wrap = q('events-table-wrap');
+  if (!events.length) {
+    empty.textContent = `No pair came within ${fmt(result.threshold_km, 1)} km over ${fmt(result.window_minutes, 0)} minutes. Widen the threshold or the window and screen again.`;
+    empty.hidden = false;
+    wrap.hidden = true;
+  } else {
+    empty.hidden = true;
+    wrap.hidden = false;
+    q('events-rows').innerHTML = events
+      .map((event, index) => {
+        const [nameA, nameB] = pairNames(event);
+        return (
+          `<tr data-event="${index}">` +
+          `<td class="wrap"><span class="obj-name">${escapeHtml(nameA)}</span> × ${escapeHtml(nameB)}</td>` +
+          `<td class="num">${fmt(event.tca_minutes, 1)}</td>` +
+          `<td class="num">${fmt(event.miss_distance_km, 1)}</td>` +
+          `<td class="num">${fmt(event.hard_body_radius_m, 0)}</td>` +
+          `<td><div class="actions"><button class="btn btn-sm" type="button" data-act="analyze" data-index="${index}">Analyze CDM</button></div></td>` +
+          `</tr>`
+        );
+      })
+      .join('');
+  }
+
+  state.kvn = '';
+  q('cdm-empty').hidden = false;
+  q('cdm-empty').textContent = 'Pick an event and choose “Analyze CDM” to refine the closest approach and render the KVN message.';
+  q('cdm-detail').hidden = true;
+  q('cdm-badge').textContent = 'no event selected';
+  q('cdm-badge').className = 'badge badge-muted';
+}
+
+function markActiveEvent(index) {
+  for (const row of document.querySelectorAll('#events-rows tr')) {
+    row.setAttribute('aria-selected', row.dataset.event === String(index) ? 'true' : 'false');
+  }
+}
+
+async function analyzeEvent(event, index = 0) {
+  const first = state.byId.get(String(event.object1));
+  const second = state.byId.get(String(event.object2));
+  if (!first || !second) return;
+  markActiveEvent(index);
+  q('cdm-empty').hidden = false;
+  q('cdm-empty').textContent = `Computing closest approach for ${first.name} × ${second.name}…`;
+  q('cdm-detail').hidden = true;
+  q('cdm-badge').textContent = 'computing…';
+  q('cdm-badge').className = 'badge badge-muted';
+  try {
+    const tca = Number(event.tca_minutes);
+    // Screening times are minutes after the reference (latest) element epoch;
+    // each object must add its own epoch offset so both states are the same instant.
+    const offsetFor = (obj) => (state.refEpochMs - Date.parse(obj.epoch_utc)) / 60000;
+    const [propA, propB] = await Promise.all([
+      api('POST', '/v1/propagate', { line1: first.line1, line2: first.line2, tsince_minutes: [tca + offsetFor(first)] }),
+      api('POST', '/v1/propagate', { line1: second.line1, line2: second.line2, tsince_minutes: [tca + offsetFor(second)] }),
+    ]);
+    const stateA = propA.states[0];
+    const stateB = propB.states[0];
+    const result = await api('POST', '/v1/conjunction', {
+      object1: {
+        position: stateA.position_km.map((value) => value * 1000),
+        velocity: stateA.velocity_km_s.map((value) => value * 1000),
+        object_id: String(first.id),
+      },
+      object2: {
+        position: stateB.position_km.map((value) => value * 1000),
+        velocity: stateB.velocity_km_s.map((value) => value * 1000),
+        object_id: String(second.id),
+      },
+      hard_body_radius: Number(event.hard_body_radius_m || 0),
+    });
+    state.kvn = result.cdm_kvn || '';
+    const probability =
+      result.collision_probability === null || result.collision_probability === undefined
+        ? 'not computed (covariance required)'
+        : fmt(result.collision_probability, 3);
+    q('cdm-kv').innerHTML =
+      `<dt>Pair</dt><dd>${escapeHtml(first.name)} × ${escapeHtml(second.name)}</dd>` +
+      `<dt>Refined miss distance</dt><dd>${fmt(result.miss_distance_km, 2)} km</dd>` +
+      `<dt>Screen sample miss</dt><dd>${fmt(event.miss_distance_km, 2)} km</dd>` +
+      `<dt>Closest approach</dt><dd>T+${fmt(tca, 1)} min</dd>` +
+      `<dt>Collision probability</dt><dd>${escapeHtml(probability)}</dd>` +
+      `<dt>Hard-body radius</dt><dd>${fmt(result.hard_body_radius_m, 0)} m</dd>`;
+    q('cdm-code').textContent = state.kvn;
+    q('cdm-empty').hidden = true;
+    q('cdm-detail').hidden = false;
+    q('cdm-badge').textContent = 'CDM ready';
+    q('cdm-badge').className = 'badge badge-ok';
+  } catch (error) {
+    q('cdm-empty').hidden = false;
+    q('cdm-empty').textContent = `CDM analysis failed: ${error.message}`;
+    q('cdm-badge').textContent = 'failed';
+    q('cdm-badge').className = 'badge badge-danger';
+  }
+}
+
+/* ── Threat assessment ───────────────────────────────────────────────── */
+
+const THREAT_OUTPUTS = [
+  ['th-speed', 'th-speed-out', (value) => String(Math.round(value))],
+  ['th-bearing', 'th-bearing-out', (value) => String(Math.round(value))],
+  ['th-range', 'th-range-out', (value) => value.toFixed(2)],
+  ['th-altitude', 'th-altitude-out', (value) => String(Math.round(value))],
+  ['th-hits', 'th-hits-out', (value) => String(Math.round(value))],
+  ['th-size', 'th-size-out', (value) => String(Math.round(value))],
+];
+
+function syncThreatOutputs() {
+  for (const [inputId, outputId, format] of THREAT_OUTPUTS) {
+    const input = q(inputId);
+    if (input) q(outputId).textContent = format(Number(input.value));
+  }
+}
+
+function buildThreatHistory(px, py, bearing, rangeM, speed) {
+  const dirX = Math.sin(bearing);
+  const dirY = Math.cos(bearing);
+  const perpX = Math.cos(bearing);
+  const perpY = -Math.sin(bearing);
+  const amplitude = Math.max(80, rangeM * 0.12);
+  const points = [];
+  for (let i = 0; i < 6; i += 1) {
+    const back = (5 - i) * Math.max(150, rangeM * 0.16);
+    const offset = i === 5 ? 0 : (i % 2 === 0 ? 1 : -1) * amplitude;
+    points.push({
+      position: [px + dirX * back + perpX * offset, py + dirY * back + perpY * offset],
+      velocity: [-speed * dirX, -speed * dirY],
+    });
+  }
+  return points;
+}
+
+function buildThreatPayload() {
+  const speed = Number(q('th-speed').value);
+  const bearing = (Number(q('th-bearing').value) * Math.PI) / 180;
+  const rangeM = Number(q('th-range').value) * 1000;
+  const px = rangeM * Math.sin(bearing);
+  const py = rangeM * Math.cos(bearing);
+  const hits = Number(q('th-hits').value);
+  const assetRadius = Math.max(1, Number(q('th-asset-radius').value) || 50);
+  const track = {
+    track_id: 'TRK-0001',
+    position: [px, py],
+    velocity: [-speed * Math.sin(bearing), -speed * Math.cos(bearing)],
+    altitude: Number(q('th-altitude').value),
+    status: q('th-status').value,
+    hits,
+    size: Number(q('th-size').value),
+    total_updates: hits,
+    history: [],
+  };
+  if (q('th-maneuver').checked) {
+    track.history = buildThreatHistory(px, py, bearing, rangeM, speed);
+  }
+  return { track, context: { asset_position: [0, 0], asset_radius: assetRadius } };
+}
+
+async function assessThreat() {
+  const button = q('threat-form').querySelector('button[type="submit"]');
+  button.disabled = true;
+  button.textContent = 'Assessing…';
+  try {
+    const payload = buildThreatPayload();
+    const result = await api('POST', '/v1/threat/assess', payload);
+    renderThreat(result);
+  } catch (error) {
+    toast(`Threat assessment failed: ${error.message}`, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Assess threat';
+  }
+}
+
+function levelTone(level) {
+  if (level === 'HIGH' || level === 'CRITICAL') return 'danger';
+  if (level === 'MEDIUM') return 'warn';
+  if (level === 'NONE' || level === 'LOW') return 'ok';
+  return 'muted';
+}
+
+function renderThreat(result) {
+  const score = Number(result.score) || 0;
+  const level = String(result.level || 'NONE').toUpperCase();
+  q('threat-empty').hidden = true;
+  q('threat-detail').hidden = false;
+
+  const badge = q('threat-level-badge');
+  badge.textContent = level;
+  badge.className = `badge badge-${levelTone(level)}`;
+
+  const gauge = q('gauge-value');
+  gauge.setAttribute('class', `gauge-value level-${level.toLowerCase()}`);
+  gauge.setAttribute('stroke-dashoffset', String(100 - Math.max(0, Math.min(1, score)) * 100));
+  gauge.style.strokeDashoffset = String(100 - Math.max(0, Math.min(1, score)) * 100);
+  q('gauge-score').textContent = score.toFixed(2);
+
+  q('threat-chips').innerHTML =
+    `<span class="badge">Intent: ${escapeHtml(result.intent)}</span>` +
+    `<span class="badge">Behavior: ${escapeHtml(result.behavior_pattern)}</span>` +
+    `<span class="badge badge-muted">Confidence: ${fmt((Number(result.confidence) || 0) * 100, 0)}%</span>`;
+
+  q('threat-kv').innerHTML =
+    `<dt>Track</dt><dd>${escapeHtml(result.track_id)}</dd>` +
+    `<dt>Threat level</dt><dd>${escapeHtml(level)}</dd>` +
+    `<dt>Score</dt><dd>${fmt(score, 2)}</dd>` +
+    `<dt>Intent</dt><dd>${escapeHtml(result.intent)}</dd>` +
+    `<dt>Behavior pattern</dt><dd>${escapeHtml(result.behavior_pattern)}</dd>` +
+    `<dt>Confidence</dt><dd>${fmt((Number(result.confidence) || 0) * 100, 0)}%</dd>` +
+    `<dt>Alert ID</dt><dd>${escapeHtml(result.alert && result.alert.alert_id ? result.alert.alert_id : '–')}</dd>`;
+
+  const alertBox = q('threat-alert');
+  if (result.alert) {
+    alertBox.className = `alert-box level-${level.toLowerCase()}`;
+    alertBox.innerHTML =
+      `<strong>Alert</strong>` +
+      `<p>${escapeHtml(result.alert.message)}</p>` +
+      `<p>Recommended action: ${escapeHtml(result.alert.recommended_action)}</p>`;
+    alertBox.hidden = false;
+  } else {
+    alertBox.hidden = true;
+  }
+
+  const indicators = Array.isArray(result.indicators) ? result.indicators : [];
+  const indicatorWrap = q('threat-indicators');
+  if (indicators.length) {
+    q('threat-indicators-list').innerHTML = indicators
+      .map((item) => `<li>${escapeHtml(String(item).replaceAll('_', ' '))}</li>`)
+      .join('');
+    indicatorWrap.hidden = false;
+  } else {
+    indicatorWrap.hidden = true;
+  }
+}
+
+function applyThreatPreset(name) {
+  const preset = THREAT_PRESETS[name];
+  if (!preset) return;
+  q('th-speed').value = String(preset.speed);
+  q('th-bearing').value = String(preset.bearing);
+  q('th-range').value = String(preset.range);
+  q('th-altitude').value = String(preset.altitude);
+  q('th-hits').value = String(preset.hits);
+  q('th-size').value = String(preset.size);
+  q('th-status').value = preset.status;
+  q('th-maneuver').checked = Boolean(preset.maneuver);
+  syncThreatOutputs();
+  assessThreat();
+}
+
+/* ── Entity resolution ───────────────────────────────────────────────── */
+
+async function resolveEntities() {
+  const button = q('entities-form').querySelector('button[type="submit"]');
+  let observations;
+  try {
+    observations = JSON.parse(q('obs-json').value);
+    if (!Array.isArray(observations) || !observations.length) throw new Error('Provide a non-empty JSON array');
+  } catch (error) {
+    toast(`Invalid observations JSON: ${error.message}`, true);
+    return;
+  }
+  button.disabled = true;
+  button.textContent = 'Resolving…';
+  try {
+    const result = await api('POST', '/v1/entities/resolve', { observations });
+    renderEntities(result, observations.length);
+  } catch (error) {
+    toast(`Entity resolution failed: ${error.message}`, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Resolve entities';
+  }
+}
+
+function renderEntities(result, observationCount) {
+  const entities = Array.isArray(result.entities) ? result.entities : [];
+  q('entities-empty').hidden = entities.length > 0;
+  q('entities-empty').textContent = 'No entities were produced from these observations.';
+  q('entities-summary').textContent = `${entities.length} entit${entities.length === 1 ? 'y' : 'ies'} from ${observationCount} observations`;
+  q('entities-cards').innerHTML = entities
+    .map((entity) => {
+      const confidence = Math.max(0, Math.min(1, Number(entity.confidence) || 0));
+      const pct = Math.round(confidence * 100);
+      const names = Array.isArray(entity.names) ? entity.names.join(' · ') : '';
+      const sources = Array.isArray(entity.sources) ? entity.sources : [];
+      const aliases = Array.isArray(entity.aliases) ? entity.aliases : [];
+      const attributes = entity.attributes && typeof entity.attributes === 'object' ? entity.attributes : {};
+      const chips = [
+        `<li><span class="badge">${escapeHtml(entity.entity_type || 'unknown')}</span></li>`,
+        ...sources.map((source) => `<li class="src-chip">${escapeHtml(source)}</li>`),
+        ...aliases.map((alias) => `<li>alias: ${escapeHtml(alias)}</li>`),
+        ...Object.entries(attributes).map(([key, value]) => {
+          const display = Array.isArray(value) ? value.join(', ') : String(value);
+          return `<li>${escapeHtml(key)}: ${escapeHtml(display)}</li>`;
+        }),
+      ].join('');
+      return (
+        `<article class="entity-card">` +
+        `<h3>${escapeHtml(names || entity.entity_id || 'unnamed')}</h3>` +
+        `<div class="meta"><span>${escapeHtml(entity.entity_id || '')}</span><span>${entity.observation_count ?? 0} observation${(entity.observation_count ?? 0) === 1 ? '' : 's'}</span><span>${pct}% confidence</span></div>` +
+        `<div class="meter" role="img" aria-label="Confidence ${pct} percent"><span class="${pct < 40 ? 'low' : ''}" style="width: ${pct}%"></span></div>` +
+        `<ul class="attr-list">${chips}</ul>` +
+        `</article>`
+      );
+    })
+    .join('');
+}
+
+/* ── CoT export ──────────────────────────────────────────────────────── */
+
+function prefillCot() {
+  const obj = state.selectedId ? state.byId.get(state.selectedId) : null;
+  if (!obj) {
+    toast('Select an object on the globe first', true);
+    return;
+  }
+  const pos = state.positions.get(obj.id);
+  if (!pos) {
+    toast('No current position for this object yet', true);
+    return;
+  }
+  q('cot-uid').value = `SAT-${obj.id}`;
+  q('cot-callsign').value = obj.name.slice(0, 24);
+  q('cot-lat').value = pos.lat.toFixed(4);
+  q('cot-lon').value = pos.lon.toFixed(4);
+  q('cot-hae').value = String(Math.round(pos.alt * 1000));
+  q('cot-remarks').value = `Sub-satellite point at ${offsetLabel()}`;
+  q('cot-source-sub').textContent = `from ${obj.name} at ${offsetLabel()}`;
+  showView('cot');
+  toast(`CoT prefilled from ${obj.name}`);
+}
+
+function prefillCotForObject(id) {
+  state.selectedId = id;
+  prefillCot();
+}
+
+async function encodeCot() {
+  const button = q('cot-form').querySelector('button[type="submit"]');
+  const lat = Number(q('cot-lat').value);
+  const lon = Number(q('cot-lon').value);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+    toast('Latitude must be between -90 and 90', true);
+    return;
+  }
+  if (!Number.isFinite(lon) || lon < -180 || lon > 180) {
+    toast('Longitude must be between -180 and 180', true);
+    return;
+  }
+  const payload = {
+    uid: q('cot-uid').value.trim(),
+    lat,
+    lon,
+    hae: Number(q('cot-hae').value) || 0,
+    cot_type: q('cot-type').value,
+    stale_seconds: Number(q('cot-stale').value) || 120,
+  };
+  const callsign = q('cot-callsign').value.trim();
+  if (callsign) payload.callsign = callsign;
+  const remarks = q('cot-remarks').value.trim();
+  if (remarks) payload.remarks = remarks;
+
+  button.disabled = true;
+  button.textContent = 'Encoding…';
+  try {
+    const result = await api('POST', '/v1/format/cot', payload);
+    q('cot-empty').hidden = true;
+    q('cot-code').hidden = false;
+    q('cot-code').textContent = result.cot_xml || '';
+  } catch (error) {
+    toast(`CoT encoding failed: ${error.message}`, true);
+  } finally {
+    button.disabled = false;
+    button.textContent = 'Encode CoT';
+  }
+}
+
+/* ── API reference + console ─────────────────────────────────────────── */
+
+async function loadOpenApi() {
+  try {
+    const spec = await api('GET', '/openapi.json');
+    state.openapiLoaded = true;
+    const entries = [];
+    for (const [path, methods] of Object.entries(spec.paths || {})) {
+      for (const [method, operation] of Object.entries(methods)) {
+        if (['get', 'post', 'put', 'patch', 'delete'].includes(method)) {
+          entries.push({ method: method.toUpperCase(), path, summary: operation.summary || '' });
+        }
+      }
+    }
+    entries.sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
+    q('endpoint-list').innerHTML = entries
+      .map(
+        (entry) =>
+          `<div class="endpoint"><span class="method ${entry.method.toLowerCase()}">${entry.method}</span>` +
+          `<div><code>${escapeHtml(entry.path)}</code><div class="summary">${escapeHtml(entry.summary)}</div></div></div>`
+      )
+      .join('');
+    q('endpoints-count').textContent = `${entries.length} operations`;
+  } catch (error) {
+    q('endpoints-count').textContent = 'failed to load';
+    q('endpoint-list').innerHTML = `<p class="empty panel-body">${escapeHtml(error.message)}</p>`;
+  }
+}
+
+async function sendConsole() {
+  const method = q('api-method').value;
+  const path = q('api-path').value.trim();
+  if (!path.startsWith('/')) {
+    toast('Path must start with /', true);
+    return;
+  }
+  let body;
+  if (method === 'POST') {
+    const raw = q('api-body').value.trim();
+    try {
+      body = raw ? JSON.parse(raw) : {};
+    } catch (error) {
+      toast(`Invalid JSON body: ${error.message}`, true);
+      return;
+    }
+  }
+  const statusLine = q('api-status-line');
+  const result = q('api-result');
+  statusLine.textContent = 'sending…';
+  const started = performance.now();
+  try {
+    const init = { method, headers: { Accept: 'application/json' }, cache: 'no-store' };
+    if (body !== undefined) {
+      init.headers['Content-Type'] = 'application/json';
+      init.body = JSON.stringify(body);
+    }
+    const response = await fetch(path, init);
+    const text = await response.text();
+    const elapsed = Math.round(performance.now() - started);
+    statusLine.textContent = `HTTP ${response.status} · ${elapsed} ms · ${text.length} bytes`;
+    let display = text;
+    try {
+      display = JSON.stringify(JSON.parse(text), null, 2);
+    } catch {
+      /* keep raw text */
+    }
+    result.hidden = false;
+    result.textContent = display;
+  } catch (error) {
+    statusLine.textContent = `failed: ${error.message}`;
+  }
+}
+
+/* ── Command palette ─────────────────────────────────────────────────── */
+
+function paletteItems(query) {
+  const items = [];
+  for (const [key, label] of Object.entries(VIEWS)) {
+    items.push({ kind: 'View', label, run: () => showView(key) });
+  }
+  items.push({
+    kind: 'Action',
+    label: 'Run catalog screening',
+    run: () => {
+      showView('conjunctions');
+      runScreen();
+    },
+  });
+  if (state.catalog) {
+    for (const obj of state.catalog.objects) {
+      items.push({ kind: 'Object', label: `${obj.name} · NORAD ${obj.id}`, run: () => locateObject(obj.id) });
+    }
+  }
+  const needle = query.trim().toLowerCase();
+  return needle ? items.filter((item) => item.label.toLowerCase().includes(needle)) : items;
+}
+
+function renderPalette() {
+  const list = q('palette-list');
+  const query = q('palette-input').value;
+  state.paletteItems = paletteItems(query);
+  state.paletteIndex = Math.min(state.paletteIndex, Math.max(0, state.paletteItems.length - 1));
+  if (!state.paletteItems.length) {
+    list.innerHTML = `<li class="palette-empty" role="presentation">No matches for “${escapeHtml(query)}”.</li>`;
+    return;
+  }
+  list.innerHTML = state.paletteItems
+    .map(
+      (item, index) =>
+        `<li class="palette-item" role="option" id="palette-option-${index}" data-index="${index}" aria-selected="${index === state.paletteIndex ? 'true' : 'false'}">` +
+        `<span>${escapeHtml(item.label)}</span><span class="kind">${escapeHtml(item.kind)}</span></li>`
+    )
+    .join('');
+  const input = q('palette-input');
+  if (state.paletteItems[state.paletteIndex]) {
+    input.setAttribute('aria-activedescendant', `palette-option-${state.paletteIndex}`);
+  }
+}
+
+function openPalette() {
+  const dialog = q('palette');
+  if (!dialog) return;
+  state.paletteIndex = 0;
+  q('palette-input').value = '';
+  renderPalette();
+  if (!dialog.open) dialog.showModal();
+  q('palette-input').focus();
+}
+
+function runPaletteIndex(index) {
+  const item = state.paletteItems[index];
+  if (!item) return;
+  q('palette').close();
+  item.run();
+}
+
+function locateObject(id) {
+  state.selectedId = id;
+  if (globe) globe.focusOn(id);
+  renderInspector();
+  showView('overview');
+  if (state.view === 'overview') renderCatalog();
+}
+
+/* ── View switching ──────────────────────────────────────────────────── */
+
+function showView(name, { replaceHash = false } = {}) {
+  if (!VIEWS[name]) name = 'overview';
+  state.view = name;
+  for (const section of document.querySelectorAll('.view')) {
+    section.hidden = section.dataset.view !== name;
+  }
+  for (const button of document.querySelectorAll('.nav-btn')) {
+    if (button.dataset.view === name) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+  }
+  q('status-view').textContent = VIEWS[name];
+  document.title = `Apex ISR · ${VIEWS[name]} · v${state.version}`;
+  const target = `#${name}`;
+  if (location.hash !== target) {
+    if (replaceHash) history.replaceState(null, '', target);
+    else history.pushState(null, '', target);
+  }
+  if (name === 'api' && !state.openapiLoaded) loadOpenApi();
+  if (name === 'conjunctions' && !state.screen && !state.screenBusy && state.catalog) runScreen();
+}
+
+function syncFromHash() {
+  const name = (location.hash || '').replace('#', '');
+  if (VIEWS[name] && name !== state.view) showView(name, { replaceHash: true });
+}
+
+/* ── Wiring ──────────────────────────────────────────────────────────── */
+
+function setupClock() {
+  const node = q('utc-clock');
+  if (!node) return;
+  const update = () => {
+    const now = new Date();
+    node.textContent = `UTC ${pad2(now.getUTCHours())}:${pad2(now.getUTCMinutes())}:${pad2(now.getUTCSeconds())}`;
+  };
+  update();
+  window.setInterval(update, 1000);
+}
+
+function setupGlobe() {
+  const canvas = q('globe');
+  if (!canvas || !canvas.getContext) {
+    toast('This browser cannot render the globe (canvas unavailable)', true);
+    return;
+  }
+  globe = createGlobe(canvas, {
+    onSelect: (id) => selectObject(id),
+  });
+  q('layer-tracks').addEventListener('change', (event) => globe.setOptions({ tracks: event.target.checked }));
+  q('layer-night').addEventListener('change', (event) => globe.setOptions({ night: event.target.checked }));
+  q('layer-labels').addEventListener('change', (event) => globe.setOptions({ labels: event.target.checked }));
+  q('layer-rotate').addEventListener('change', (event) => {
+    if (event.target.checked && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      event.target.checked = false;
+      toast('Auto-rotate stays off with reduced-motion enabled');
+      return;
+    }
+    globe.setOptions({ rotate: event.target.checked });
+  });
+  q('globe-zoom-in').addEventListener('click', () => globe.zoomBy(1.12));
+  q('globe-zoom-out').addEventListener('click', () => globe.zoomBy(0.89));
+  q('globe-reset').addEventListener('click', () => globe.reset());
+
+  const offset = q('time-offset');
+  offset.addEventListener('input', () => {
+    state.offsetMinutes = Number(offset.value);
+    q('time-offset-out').textContent = `${offsetLabel()} min`;
+    q('globe-sub').textContent = `Sub-satellite points · ${offsetLabel()} min`;
+    scheduleOffsetRefresh();
+  });
+}
+
+function setupNav() {
+  document.querySelectorAll('.nav-btn').forEach((button) => {
+    button.addEventListener('click', () => showView(button.dataset.view));
+  });
+  q('btn-open-catalog').addEventListener('click', () => showView('catalog'));
+  q('btn-open-screen').addEventListener('click', () => {
+    showView('conjunctions');
+    if (!state.screen && !state.screenBusy && state.catalog) runScreen();
+  });
+  window.addEventListener('hashchange', syncFromHash);
+  window.addEventListener('popstate', syncFromHash);
+  q('inspector-detail').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-inspector]');
+    if (!button || !state.selectedId) return;
+    if (button.dataset.inspector === 'globe') globe.focusOn(state.selectedId);
+    if (button.dataset.inspector === 'cot') prefillCot();
+  });
+}
+
+function setupCatalog() {
+  q('catalog-search').addEventListener('input', (event) => {
+    state.filter.text = event.target.value;
+    renderCatalog();
+  });
+  document.querySelectorAll('.segmented [data-regime]').forEach((button) => {
+    button.addEventListener('click', () => {
+      state.filter.regime = button.dataset.regime;
+      document.querySelectorAll('.segmented [data-regime]').forEach((other) => {
+        other.setAttribute('aria-pressed', other === button ? 'true' : 'false');
+      });
+      renderCatalog();
+    });
+  });
+  q('catalog-rows').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-act]');
+    if (!button) return;
+    const id = button.dataset.id;
+    if (button.dataset.act === 'globe') locateObject(id);
+    if (button.dataset.act === 'cot') prefillCotForObject(id);
+  });
+}
+
+function setupScreen() {
+  q('screen-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    runScreen();
+  });
+  q('events-rows').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-act="analyze"]');
+    if (!button) return;
+    const index = Number(button.dataset.index);
+    const item = state.events[index];
+    if (item) analyzeEvent(item, index);
+  });
+  q('btn-copy-kvn').addEventListener('click', () => copyText(state.kvn, 'CDM KVN'));
+  q('btn-export-cot').addEventListener('click', () => showView('cot'));
+}
+
+function setupThreat() {
+  for (const [inputId] of THREAT_OUTPUTS) {
+    q(inputId).addEventListener('input', syncThreatOutputs);
+  }
+  q('threat-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    assessThreat();
+  });
+  document.querySelectorAll('[data-threat-preset]').forEach((button) => {
+    button.addEventListener('click', () => applyThreatPreset(button.dataset.threatPreset));
+  });
+  syncThreatOutputs();
+}
+
+function setupEntities() {
+  q('obs-json').value = JSON.stringify(SAMPLE_OBSERVATIONS, null, 2);
+  q('entities-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    resolveEntities();
+  });
+  q('btn-obs-reset').addEventListener('click', () => {
+    q('obs-json').value = JSON.stringify(SAMPLE_OBSERVATIONS, null, 2);
+    q('entities-cards').innerHTML = '';
+    q('entities-summary').textContent = '–';
+    q('entities-empty').hidden = false;
+    q('entities-empty').textContent = 'Submit the observations to resolve entities.';
+  });
+}
+
+function setupCot() {
+  q('cot-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    encodeCot();
+  });
+  q('btn-copy-cot').addEventListener('click', () => {
+    const code = q('cot-code');
+    copyText(code.hidden ? '' : code.textContent, 'CoT XML');
+  });
+}
+
+function setupApi() {
+  q('api-method').addEventListener('change', () => {
+    q('api-body-field').hidden = q('api-method').value !== 'POST';
+  });
+  q('api-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    sendConsole();
+  });
+}
+
+function setupPalette() {
+  q('cmd-open').addEventListener('click', openPalette);
+  q('palette-input').addEventListener('input', () => {
+    state.paletteIndex = 0;
+    renderPalette();
+  });
+  q('palette-input').addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      state.paletteIndex = Math.min(state.paletteIndex + 1, state.paletteItems.length - 1);
+      renderPalette();
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      state.paletteIndex = Math.max(state.paletteIndex - 1, 0);
+      renderPalette();
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      runPaletteIndex(state.paletteIndex);
+    }
+  });
+  q('palette-list').addEventListener('click', (event) => {
+    const item = event.target.closest('[data-index]');
+    if (item) runPaletteIndex(Number(item.dataset.index));
+  });
+  q('palette').addEventListener('click', (event) => {
+    if (event.target === q('palette')) q('palette').close();
+  });
+  document.addEventListener('keydown', (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+      event.preventDefault();
+      openPalette();
+    }
+  });
+}
+
+/* ── Boot ────────────────────────────────────────────────────────────── */
+
+function catalogFailed(error) {
+  q('tile-objects').textContent = 'error';
+  q('tile-regimes').textContent = 'catalog unavailable';
+  q('catalog-count').textContent = 'unavailable';
+  q('catalog-empty').textContent = `Catalog could not be loaded: ${error.message}`;
+  q('catalog-empty').hidden = false;
+  toast(`Catalog failed to load: ${error.message}`, true);
+}
+
+async function boot() {
+  const meta = document.querySelector('meta[name="apex-version"]');
+  state.version = meta ? meta.content : '';
+  setupClock();
+  setupNav();
+  setupCatalog();
+  setupScreen();
+  setupThreat();
+  setupEntities();
+  setupCot();
+  setupApi();
+  setupPalette();
+  setupGlobe();
+
+  const initial = (location.hash || '').replace('#', '');
+  showView(VIEWS[initial] ? initial : 'overview', { replaceHash: true });
+  refreshHealth();
+
+  try {
+    await loadCatalog();
+  } catch (error) {
+    catalogFailed(error);
+  }
+  if (state.catalog) {
+    refreshPositions();
+    runScreen();
+  }
+  window.setInterval(refreshHealth, 30000);
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot);
+} else {
+  boot();
+}

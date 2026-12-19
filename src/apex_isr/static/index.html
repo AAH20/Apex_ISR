@@ -1,0 +1,617 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apex ISR · v__VERSION__ · Orbital ISR console</title>
+  <meta name="description" content="Apex ISR console: SGP4 orbital propagation, conjunction screening, threat assessment, multi-INT entity resolution, CoT export and API reference.">
+  <meta name="apex-version" content="__VERSION__">
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script defer src="/assets/world.js"></script>
+  <script type="module" src="/assets/app.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to main content</a>
+
+<div class="app">
+  <header class="topbar">
+    <a class="brand" href="#overview" aria-label="Apex ISR — overview">
+      <span class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <circle cx="12" cy="12" r="4.2"></circle>
+          <ellipse cx="12" cy="12" rx="10" ry="4.4" transform="rotate(-24 12 12)"></ellipse>
+          <circle cx="20.4" cy="6.6" r="1.4" fill="currentColor" stroke="none"></circle>
+        </svg>
+      </span>
+      <span>
+        <span class="brand-name">APEX ISR</span>
+        <span class="brand-sub">Orbital ISR console</span>
+      </span>
+    </a>
+
+    <button class="cmd-trigger" id="cmd-open" type="button" aria-haspopup="dialog" aria-controls="palette">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.2-3.2"></path>
+      </svg>
+      <span class="label">Search views, objects and actions</span>
+      <kbd>⌘K</kbd>
+    </button>
+
+    <div class="topbar-meta">
+      <span class="pill" id="api-status" title="API health from /health">
+        <span class="dot" id="api-dot" aria-hidden="true"></span>
+        <span id="api-status-text">Checking API</span>
+      </span>
+      <span class="clock" id="utc-clock" aria-label="Current UTC time">UTC --:--:--</span>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="Console views">
+    <div class="rail-inner">
+      <div class="nav-group">
+        <span class="nav-heading">Picture</span>
+        <button class="nav-btn" type="button" data-view="overview" aria-current="page">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3.5 12h17M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>
+          <span>Overview</span>
+          <span class="nav-count" id="count-catalog" aria-hidden="true">–</span>
+        </button>
+        <button class="nav-btn" type="button" data-view="catalog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"></path><circle cx="3.6" cy="6" r="1.2" fill="currentColor" stroke="none"></circle><circle cx="3.6" cy="12" r="1.2" fill="currentColor" stroke="none"></circle><circle cx="3.6" cy="18" r="1.2" fill="currentColor" stroke="none"></circle></svg>
+          <span>Catalog</span>
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-heading">Analysis</span>
+        <button class="nav-btn" type="button" data-view="conjunctions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 20 21 4M3 4l18 16"></path><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none"></circle></svg>
+          <span>Conjunctions</span>
+          <span class="nav-count" id="count-events" aria-hidden="true">–</span>
+        </button>
+        <button class="nav-btn" type="button" data-view="threat">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3 22 20H2L12 3Z"></path><path d="M12 10v4.5"></path><circle cx="12" cy="17.2" r="0.9" fill="currentColor" stroke="none"></circle></svg>
+          <span>Threat</span>
+        </button>
+        <button class="nav-btn" type="button" data-view="entities">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="6" r="3"></circle><circle cx="18" cy="18" r="3"></circle><path d="m8.6 10.6 6.8-3.2M8.6 13.4l6.8 3.2"></path></svg>
+          <span>Entities</span>
+        </button>
+      </div>
+
+      <div class="nav-group">
+        <span class="nav-heading">Deliver</span>
+        <button class="nav-btn" type="button" data-view="cot">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="18" r="2"></circle><path d="M7.5 13.5a6.4 6.4 0 0 1 9 0M4.4 10.2a11 11 0 0 1 15.2 0"></path></svg>
+          <span>CoT export</span>
+        </button>
+        <button class="nav-btn" type="button" data-view="api">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"></path></svg>
+          <span>API reference</span>
+        </button>
+      </div>
+
+      <div class="rail-foot">
+        <strong>Snapshot</strong><br>
+        <span id="rail-epoch">CelesTrak · loading</span>
+      </div>
+    </div>
+  </nav>
+
+  <main class="workspace" id="main" tabindex="-1">
+
+    <!-- ── Overview ───────────────────────────────────────────────────── -->
+    <section class="view" id="view-overview" data-view="overview" aria-labelledby="h-overview">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">Orbital picture</p>
+          <h1 id="h-overview">Overview</h1>
+          <p class="lede">Sub-satellite geometry computed from the bundled CelesTrak element sets. Drag the globe to rotate, scroll or pinch to zoom, and click or tap a marker to inspect.</p>
+        </div>
+        <div class="view-actions">
+          <button class="btn btn-sm" type="button" id="btn-open-catalog">Open catalog</button>
+          <button class="btn btn-sm" type="button" id="btn-open-screen">Screen conjunctions</button>
+        </div>
+      </header>
+
+      <div class="tiles" aria-label="Picture summary">
+        <article class="tile">
+          <p class="tile-label">Catalog objects</p>
+          <p class="tile-value" id="tile-objects">–</p>
+          <p class="tile-sub" id="tile-regimes">&nbsp;</p>
+        </article>
+        <article class="tile">
+          <p class="tile-label">Conjunctions <span id="tile-events-scope">≤ 200 km</span></p>
+          <p class="tile-value" id="tile-events">–</p>
+          <p class="tile-sub" id="tile-events-sub">next 24 h from the reference epoch</p>
+        </article>
+        <article class="tile">
+          <p class="tile-label">Closest approach</p>
+          <p class="tile-value" id="tile-closest">–</p>
+          <p class="tile-sub" id="tile-closest-sub">&nbsp;</p>
+        </article>
+        <article class="tile">
+          <p class="tile-label">Reference epoch</p>
+          <p class="tile-value" id="tile-epoch">–</p>
+          <p class="tile-sub" id="tile-epoch-sub">&nbsp;</p>
+        </article>
+      </div>
+
+      <div class="overview-grid">
+        <section class="panel" aria-labelledby="globe-title">
+          <header class="panel-head">
+            <div>
+              <h2 class="panel-title" id="globe-title">Orbital picture</h2>
+              <span class="panel-sub" id="globe-sub">Sub-satellite points · T+0 min</span>
+            </div>
+            <div class="row">
+              <button class="btn btn-sm" type="button" id="globe-zoom-out" aria-label="Zoom out">−</button>
+              <button class="btn btn-sm" type="button" id="globe-zoom-in" aria-label="Zoom in">+</button>
+              <button class="btn btn-sm" type="button" id="globe-reset">Reset view</button>
+            </div>
+          </header>
+          <div class="globe-wrap">
+            <canvas id="globe" width="640" height="640" tabindex="0" role="img" aria-label="Orthographic globe showing satellite sub-satellite points"></canvas>
+          </div>
+          <div class="globe-controls">
+            <div class="chips">
+              <label class="chip"><input type="checkbox" id="layer-tracks" checked> Ground tracks</label>
+              <label class="chip"><input type="checkbox" id="layer-night" checked> Night side</label>
+              <label class="chip"><input type="checkbox" id="layer-labels"> Labels</label>
+              <label class="chip"><input type="checkbox" id="layer-rotate"> Auto-rotate</label>
+              <span class="spacer"></span>
+              <div class="legend" aria-label="Object counts by regime">
+                <span><i class="swatch-leo"></i>LEO <b id="legend-leo">–</b></span>
+                <span><i class="swatch-meo"></i>MEO <b id="legend-meo">–</b></span>
+                <span><i class="swatch-geo"></i>GEO <b id="legend-geo">–</b></span>
+              </div>
+            </div>
+            <div class="range-row">
+              <label for="time-offset">Time offset</label>
+              <input type="range" id="time-offset" min="-720" max="720" step="15" value="0">
+              <output id="time-offset-out" for="time-offset">T+0 min</output>
+            </div>
+          </div>
+        </section>
+
+        <aside class="stack" aria-label="Inspector">
+          <section class="panel" aria-labelledby="inspector-title">
+            <header class="panel-head">
+              <h2 class="panel-title" id="inspector-title">Inspector</h2>
+              <span class="badge badge-muted" id="inspector-badge" hidden></span>
+            </header>
+            <div class="panel-body" id="inspector-body">
+              <p class="empty" id="inspector-empty">No object selected. Click a marker on the globe or pick an entry in the catalog.</p>
+              <div id="inspector-detail" hidden></div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="prov-title">
+            <header class="panel-head">
+              <h2 class="panel-title" id="prov-title">Data provenance</h2>
+            </header>
+            <div class="panel-body">
+              <dl class="kv">
+                <dt>Elements</dt><dd id="prov-source">CelesTrak GP</dd>
+                <dt>Bundled</dt><dd id="prov-fetched">–</dd>
+                <dt>Epoch window</dt><dd id="prov-epochs">–</dd>
+                <dt>Propagator</dt><dd>SGP4/SDP4 · TEME</dd>
+              </dl>
+              <p class="hint" id="prov-note">–</p>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ── Catalog ────────────────────────────────────────────────────── -->
+    <section class="view" id="view-catalog" data-view="catalog" hidden aria-labelledby="h-catalog">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">Elements</p>
+          <h1 id="h-catalog">Catalog</h1>
+          <p class="lede">Bundled CelesTrak snapshot. Every row is a real two-line element set; altitude is computed for the selected time offset.</p>
+        </div>
+      </header>
+
+      <section class="panel" aria-labelledby="cat-table-title">
+        <header class="panel-head">
+          <h2 class="panel-title" id="cat-table-title">Objects</h2>
+          <span class="panel-sub" id="catalog-count">–</span>
+        </header>
+        <div class="toolbar">
+          <label class="sr-only" for="catalog-search">Filter objects</label>
+          <input class="input" id="catalog-search" type="search" placeholder="Filter by name or NORAD id" autocomplete="off">
+          <div class="segmented" role="group" aria-label="Filter by regime">
+            <button type="button" data-regime="all" aria-pressed="true">All</button>
+            <button type="button" data-regime="LEO" aria-pressed="false">LEO</button>
+            <button type="button" data-regime="MEO" aria-pressed="false">MEO</button>
+            <button type="button" data-regime="GEO" aria-pressed="false">GEO</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data">
+            <thead>
+              <tr>
+                <th scope="col">Object</th>
+                <th scope="col">Regime</th>
+                <th scope="col" class="num">Inclination (°)</th>
+                <th scope="col" class="num">Period (min)</th>
+                <th scope="col" class="num">Altitude (km)</th>
+                <th scope="col">Epoch (UTC)</th>
+                <th scope="col" class="num">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="catalog-rows"></tbody>
+          </table>
+        </div>
+        <p class="empty" id="catalog-empty" hidden>No objects match this filter.</p>
+      </section>
+    </section>
+
+    <!-- ── Conjunctions ───────────────────────────────────────────────── -->
+    <section class="view" id="view-conjunctions" data-view="conjunctions" hidden aria-labelledby="h-conjunctions">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">Proximity analysis</p>
+          <h1 id="h-conjunctions">Conjunctions</h1>
+          <p class="lede">Pairwise screening of the catalog. Every object is propagated to the latest element epoch before comparison, so a sample is one instant for every object.</p>
+        </div>
+        <div class="view-actions">
+          <button class="btn btn-sm" type="button" id="btn-export-cot">Open CoT export</button>
+        </div>
+      </header>
+
+      <section class="panel" aria-labelledby="screen-params-title">
+        <header class="panel-head">
+          <h2 class="panel-title" id="screen-params-title">Screening parameters</h2>
+          <span class="panel-sub" id="screen-runtime">not run</span>
+        </header>
+        <div class="panel-body">
+          <form id="screen-form" class="form-grid" novalidate>
+            <div class="field">
+              <label for="scr-window">Window (min)</label>
+              <input class="input" id="scr-window" type="number" min="10" max="10080" step="10" value="1440" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label for="scr-step">Step (min)</label>
+              <input class="input" id="scr-step" type="number" min="1" max="120" step="1" value="10" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label for="scr-threshold">Threshold (km)</label>
+              <input class="input" id="scr-threshold" type="number" min="0.1" max="100000" step="10" value="200" inputmode="decimal">
+            </div>
+            <div class="field">
+              <label for="scr-hbr">Hard-body radius (m)</label>
+              <input class="input" id="scr-hbr" type="number" min="0" max="100" step="1" value="10" inputmode="decimal">
+            </div>
+            <div class="field">
+              <button class="btn btn-primary" type="submit" id="scr-submit">Screen catalog</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <div class="tiles tiles--spaced" aria-label="Screening summary">
+        <article class="tile"><p class="tile-label">Pairs screened</p><p class="tile-value" id="scr-pairs">–</p><p class="tile-sub" id="scr-objects">&nbsp;</p></article>
+        <article class="tile"><p class="tile-label">Samples / object</p><p class="tile-value" id="scr-samples">–</p><p class="tile-sub">inclusive endpoints</p></article>
+        <article class="tile"><p class="tile-label">Events below threshold</p><p class="tile-value" id="scr-events">–</p><p class="tile-sub" id="scr-events-sub">&nbsp;</p></article>
+        <article class="tile"><p class="tile-label">Reference epoch</p><p class="tile-value" id="scr-epoch">–</p><p class="tile-sub" id="scr-epoch-sub">&nbsp;</p></article>
+      </div>
+
+      <div class="cdm-grid">
+        <section class="panel" aria-labelledby="events-title">
+          <header class="panel-head">
+            <h2 class="panel-title" id="events-title">Close approaches</h2>
+            <span class="panel-sub" id="events-count">–</span>
+          </header>
+          <p class="empty panel-body" id="events-empty">Run a screening to list close approaches for this catalog.</p>
+          <div class="table-wrap" id="events-table-wrap" hidden>
+            <table class="data">
+              <thead>
+                <tr>
+                  <th scope="col">Pair</th>
+                  <th scope="col" class="num">TCA (T+ min)</th>
+                  <th scope="col" class="num">Miss distance (km)</th>
+                  <th scope="col" class="num">Hard body (m)</th>
+                  <th scope="col" class="num">Action</th>
+                </tr>
+              </thead>
+              <tbody id="events-rows"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="cdm-title">
+          <header class="panel-head">
+            <h2 class="panel-title" id="cdm-title">Conjunction data message</h2>
+            <span class="badge badge-muted" id="cdm-badge">no event selected</span>
+          </header>
+          <div class="panel-body" id="cdm-body">
+            <p class="empty" id="cdm-empty">Pick an event and choose “Analyze CDM” to refine the closest approach from propagated state vectors and render the CCSDS-style KVN message.</p>
+            <div id="cdm-detail" hidden>
+              <dl class="kv" id="cdm-kv"></dl>
+              <div class="output-label cdm-code-label"><h3>CDM KVN</h3><button class="btn btn-sm" type="button" id="btn-copy-kvn">Copy KVN</button></div>
+              <pre class="code" id="cdm-code" tabindex="0"></pre>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ── Threat ─────────────────────────────────────────────────────── -->
+    <section class="view" id="view-threat" data-view="threat" hidden aria-labelledby="h-threat">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">Assessment</p>
+          <h1 id="h-threat">Threat</h1>
+          <p class="lede">Score a track against the asset using the weighted threat model: kinematics, proximity, heading, maneuver, maturity and size.</p>
+        </div>
+      </header>
+
+      <div class="threat-grid">
+        <section class="panel" aria-labelledby="threat-form-title">
+          <header class="panel-head">
+            <h2 class="panel-title" id="threat-form-title">Track inputs</h2>
+            <div class="chips" role="group" aria-label="Presets">
+              <button class="btn btn-sm" type="button" data-threat-preset="approach">Approaching fast mover</button>
+              <button class="btn btn-sm" type="button" data-threat-preset="loiter">Loitering contact</button>
+              <button class="btn btn-sm" type="button" data-threat-preset="distant">Distant transit</button>
+            </div>
+          </header>
+          <div class="panel-body">
+            <form id="threat-form" novalidate>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="th-speed">Speed (m/s) · <output id="th-speed-out">180</output></label>
+                  <input type="range" id="th-speed" min="0" max="1000" step="5" value="180">
+                </div>
+                <div class="field">
+                  <label for="th-bearing">Bearing (°) · <output id="th-bearing-out">225</output></label>
+                  <input type="range" id="th-bearing" min="0" max="359" step="1" value="225">
+                </div>
+                <div class="field">
+                  <label for="th-range">Range to asset (km) · <output id="th-range-out">1.20</output></label>
+                  <input type="range" id="th-range" min="0.05" max="50" step="0.05" value="1.2">
+                </div>
+                <div class="field">
+                  <label for="th-altitude">Altitude (m) · <output id="th-altitude-out">3500</output></label>
+                  <input type="range" id="th-altitude" min="0" max="20000" step="100" value="3500">
+                </div>
+                <div class="field">
+                  <label for="th-hits">Hits · <output id="th-hits-out">6</output></label>
+                  <input type="range" id="th-hits" min="1" max="10" step="1" value="6">
+                </div>
+                <div class="field">
+                  <label for="th-size">Size (m) · <output id="th-size-out">3</output></label>
+                  <input type="range" id="th-size" min="0" max="50" step="1" value="3">
+                </div>
+                <div class="field">
+                  <span class="field-label">History</span>
+                  <label class="chip"><input type="checkbox" id="th-maneuver"> Maneuvering (evasive)</label>
+                </div>
+                <div class="field">
+                  <label for="th-status">Status</label>
+                  <select class="input" id="th-status">
+                    <option value="confirmed">confirmed</option>
+                    <option value="tentative">tentative</option>
+                    <option value="unknown">unknown</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="th-asset-radius">Asset radius (m)</label>
+                  <input class="input" id="th-asset-radius" type="number" min="1" max="5000" step="1" value="50" inputmode="numeric">
+                </div>
+              </div>
+              <div class="row mt">
+                <button class="btn btn-primary" type="submit">Assess threat</button>
+                <span class="hint">Position is computed from range and bearing; the asset sits at the origin.</span>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="threat-result-title">
+          <header class="panel-head">
+            <h2 class="panel-title" id="threat-result-title">Assessment</h2>
+            <span class="badge badge-muted" id="threat-level-badge">not assessed</span>
+          </header>
+          <div class="panel-body" id="threat-result">
+            <p class="empty" id="threat-empty">Submit the form to score the track.</p>
+            <div id="threat-detail" hidden>
+              <div class="gauge-wrap">
+                <svg class="gauge" viewBox="0 0 240 150" role="img" aria-labelledby="gauge-title">
+                  <title id="gauge-title">Threat score gauge</title>
+                  <path class="gauge-track" d="M30 128 A 90 90 0 0 1 210 128"></path>
+                  <path class="gauge-value" id="gauge-value" d="M30 128 A 90 90 0 0 1 210 128" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"></path>
+                  <text class="gauge-score" id="gauge-score" x="120" y="96" text-anchor="middle">0.00</text>
+                  <text class="gauge-label" x="120" y="118" text-anchor="middle">threat score</text>
+                </svg>
+                <div class="row" id="threat-chips"></div>
+              </div>
+              <dl class="kv" id="threat-kv"></dl>
+              <div class="alert-box" id="threat-alert" hidden></div>
+              <div id="threat-indicators" hidden>
+                <div class="output-label"><h3>Indicators</h3></div>
+                <ul class="bullets" id="threat-indicators-list"></ul>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ── Entities ───────────────────────────────────────────────────── -->
+    <section class="view" id="view-entities" data-view="entities" hidden aria-labelledby="h-entities">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">Multi-INT fusion</p>
+          <h1 id="h-entities">Entities</h1>
+          <p class="lede">Resolve observations from HUMINT, SIGINT, GEOINT, OSINT, MASINT and CYBINT into entities with confidence scores.</p>
+        </div>
+      </header>
+
+      <div class="entity-grid">
+        <section class="panel" aria-labelledby="obs-title">
+          <header class="panel-head">
+            <h2 class="panel-title" id="obs-title">Observations</h2>
+            <button class="btn btn-ghost btn-sm" type="button" id="btn-obs-reset">Reset sample</button>
+          </header>
+          <div class="panel-body">
+            <form id="entities-form" novalidate>
+              <div class="field">
+                <label for="obs-json">Observations (JSON array)</label>
+                <textarea class="input" id="obs-json" spellcheck="false" autocomplete="off" aria-describedby="obs-hint"></textarea>
+              </div>
+              <div class="row mt">
+                <button class="btn btn-primary" type="submit">Resolve entities</button>
+                <span class="hint" id="obs-hint">source: humint · sigint · geoint · osint · masint · cybint</span>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="entities-result-title">
+          <header class="panel-head">
+            <h2 class="panel-title" id="entities-result-title">Resolved entities</h2>
+            <span class="panel-sub" id="entities-summary">–</span>
+          </header>
+          <div class="panel-body">
+            <p class="empty" id="entities-empty">Submit the observations to resolve entities.</p>
+            <div class="entity-cards" id="entities-cards"></div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ── CoT export ─────────────────────────────────────────────────── -->
+    <section class="view" id="view-cot" data-view="cot" hidden aria-labelledby="h-cot">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">Dissemination</p>
+          <h1 id="h-cot">CoT export</h1>
+          <p class="lede">Encode a track as a Cursor-on-Target v2.0 XML event for TAK-family clients. Select a satellite first to prefill its sub-satellite point.</p>
+        </div>
+      </header>
+
+      <div class="cdm-grid">
+        <section class="panel" aria-labelledby="cot-form-title">
+          <header class="panel-head">
+            <h2 class="panel-title" id="cot-form-title">Event fields</h2>
+            <span class="panel-sub" id="cot-source-sub">manual</span>
+          </header>
+          <div class="panel-body">
+            <form id="cot-form" novalidate>
+              <div class="form-grid">
+                <div class="field"><label for="cot-uid">UID</label><input class="input" id="cot-uid" value="TRK-0001" required></div>
+                <div class="field"><label for="cot-callsign">Callsign</label><input class="input" id="cot-callsign" value="EAGLE"></div>
+                <div class="field"><label for="cot-lat">Latitude (°)</label><input class="input" id="cot-lat" type="number" step="any" min="-90" max="90" value="30.0444" required></div>
+                <div class="field"><label for="cot-lon">Longitude (°)</label><input class="input" id="cot-lon" type="number" step="any" min="-180" max="180" value="31.2357" required></div>
+                <div class="field"><label for="cot-hae">HAE (m)</label><input class="input" id="cot-hae" type="number" step="any" value="0"></div>
+                <div class="field"><label for="cot-type">CoT type</label>
+                  <select class="input" id="cot-type">
+                    <option value="a-u-G">a-u-G · ground</option>
+                    <option value="a-f-G-U-C">a-f-G-U-C · friendly ground unit</option>
+                    <option value="a-h-A-M-F-Q">a-h-A-M-F-Q · military aircraft</option>
+                    <option value="b-m-p-s-p-loc">b-m-p-s-p-loc · spot</option>
+                  </select>
+                </div>
+                <div class="field"><label for="cot-stale">Stale after (s)</label><input class="input" id="cot-stale" type="number" min="5" max="86400" step="5" value="120"></div>
+                <div class="field"><label for="cot-remarks">Remarks</label><input class="input" id="cot-remarks" value=""></div>
+              </div>
+              <div class="row mt">
+                <button class="btn btn-primary" type="submit">Encode CoT</button>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="cot-out-title">
+          <header class="panel-head">
+            <h2 class="panel-title" id="cot-out-title">CoT XML</h2>
+            <button class="btn btn-sm" type="button" id="btn-copy-cot">Copy XML</button>
+          </header>
+          <div class="panel-body">
+            <p class="empty" id="cot-empty">Submit the form to render the CoT event.</p>
+            <pre class="code" id="cot-code" tabindex="0" hidden></pre>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ── API reference ──────────────────────────────────────────────── -->
+    <section class="view" id="view-api" data-view="api" hidden aria-labelledby="h-api">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">Reference</p>
+          <h1 id="h-api">API reference</h1>
+          <p class="lede">The console is a client of this same HTTP surface. Every endpoint is listed from the live OpenAPI schema, and the console below sends real requests.</p>
+        </div>
+        <div class="view-actions">
+          <a class="btn btn-sm" href="/docs">Swagger UI</a>
+          <a class="btn btn-sm" href="/redoc">ReDoc</a>
+          <a class="btn btn-sm" href="/openapi.json">OpenAPI JSON</a>
+        </div>
+      </header>
+
+      <div class="api-grid">
+        <section class="panel" aria-labelledby="endpoints-title">
+          <header class="panel-head">
+            <h2 class="panel-title" id="endpoints-title">Endpoints</h2>
+            <span class="panel-sub" id="endpoints-count">loading</span>
+          </header>
+          <div id="endpoint-list"></div>
+        </section>
+
+        <section class="panel" aria-labelledby="try-title">
+          <header class="panel-head">
+            <h2 class="panel-title" id="try-title">Console</h2>
+            <span class="panel-sub">live request</span>
+          </header>
+          <div class="panel-body">
+            <form id="api-form" novalidate>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="api-method">Method</label>
+                  <select class="input" id="api-method"><option>GET</option><option>POST</option></select>
+                </div>
+                <div class="field">
+                  <label for="api-path">Path</label>
+                  <input class="input mono" id="api-path" value="/health" spellcheck="false" autocomplete="off">
+                </div>
+              </div>
+              <div class="field mt" id="api-body-field" hidden>
+                <label for="api-body">JSON body</label>
+                <textarea class="input" id="api-body" spellcheck="false" autocomplete="off">{}</textarea>
+              </div>
+              <div class="row mt">
+                <button class="btn btn-primary" type="submit" id="api-send">Send request</button>
+                <span class="hint" id="api-status-line" role="status"></span>
+              </div>
+            </form>
+            <pre class="code mt" id="api-result" tabindex="0" hidden></pre>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <footer class="statusbar">
+    <span>SGP4/SDP4 · WGS-72 · TEME</span>
+    <span class="sep" aria-hidden="true"></span>
+    <span>Vallado AIAA 2006-6753 validated</span>
+    <span class="sep" aria-hidden="true"></span>
+    <span id="status-view">Overview</span>
+    <span class="spacer"></span>
+    <span id="status-version">Apex ISR v__VERSION__</span>
+  </footer>
+</div>
+
+<dialog class="palette" id="palette" aria-label="Command palette">
+  <input class="palette-input" id="palette-input" type="text" placeholder="Jump to a view, an object or an action…" autocomplete="off" spellcheck="false">
+  <ul class="palette-list" id="palette-list" role="listbox" aria-label="Results"></ul>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

@@ -1,0 +1,331 @@
+// Headless-Chrome UI smoke test for the Apex ISR console.
+//
+// Usage: node scripts/ui_smoke.mjs [baseUrl] [--shots <dir>]
+//   baseUrl defaults to http://127.0.0.1:8000
+//   screenshots default to <tmpdir>/apex-isr-ui-shots (override with UI_SHOTS)
+//   Chrome/Chromium path override: CHROME_PATH
+//
+// Requires Node >= 22 (global WebSocket) and a local Chrome/Chromium. No npm
+// dependencies: it talks to Chrome DevTools Protocol directly.
+//
+// Covers: boot, health pill, globe pixels, catalog search/filter/select,
+// screening + CDM KVN, threat presets, entity resolution, CoT encoding, API
+// reference + console, command palette, horizontal-overflow gate at
+// 320/390/768/1024/1440/1920 across all seven views, and JS error capture.
+
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+function parseArgs(argv) {
+  let base = 'http://127.0.0.1:8000';
+  let shots = process.env.UI_SHOTS || join(tmpdir(), 'apex-isr-ui-shots');
+  for (let i = 0; i < argv.length; i += 1) {
+    if (argv[i] === '--shots') shots = argv[++i];
+    else if (!argv[i].startsWith('--')) base = argv[i];
+  }
+  return { base, shots };
+}
+
+const { base: BASE, shots: SHOTS } = parseArgs(process.argv.slice(2));
+const PORT = Number(process.env.UI_CDP_PORT || 9339);
+const CHROME_CANDIDATES = [
+  process.env.CHROME_PATH,
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+].filter(Boolean);
+const CHROME = CHROME_CANDIDATES.find((candidate) => existsSync(candidate));
+if (!CHROME) {
+  console.error('ui_smoke: no Chrome/Chromium found; set CHROME_PATH');
+  process.exit(2);
+}
+mkdirSync(SHOTS, { recursive: true });
+const PROFILE = mkdtempSync(join(tmpdir(), 'apex-ui-smoke-'));
+
+const chrome = spawn(
+  CHROME,
+  [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--hide-scrollbars',
+    '--disable-extensions',
+    '--mute-audio',
+    `--remote-debugging-port=${PORT}`,
+    `--user-data-dir=${PROFILE}`,
+    '--window-size=1440,1080',
+    'about:blank',
+  ],
+  { stdio: 'ignore' },
+);
+
+let ws = null;
+let nextId = 1;
+const pending = new Map();
+const errors = [];
+
+async function connect() {
+  for (let i = 0; i < 80; i += 1) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${PORT}/json/list`);
+      const list = await res.json();
+      const page = list.find((target) => target.type === 'page');
+      if (page) {
+        ws = new WebSocket(page.webSocketDebuggerUrl);
+        await new Promise((resolve, reject) => {
+          ws.onopen = resolve;
+          ws.onerror = reject;
+        });
+        ws.onmessage = (event) => {
+          const msg = JSON.parse(event.data);
+          if (msg.id && pending.has(msg.id)) {
+            const { resolve, reject } = pending.get(msg.id);
+            pending.delete(msg.id);
+            if (msg.error) reject(new Error(JSON.stringify(msg.error)));
+            else resolve(msg.result);
+          } else if (msg.method === 'Runtime.exceptionThrown') {
+            const details = msg.params.exceptionDetails;
+            errors.push(`EXCEPTION: ${details.text} ${details.exception?.description || ''}`);
+          } else if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
+            errors.push(`CONSOLE: ${msg.params.args.map((a) => a.value ?? a.description).join(' ')}`);
+          } else if (msg.method === 'Log.entryAdded' && msg.params.entry.level === 'error') {
+            errors.push(`LOG: ${msg.params.entry.text}`);
+          }
+        };
+        return;
+      }
+    } catch {
+      /* Chrome not ready yet */
+    }
+    await sleep(250);
+  }
+  throw new Error('Chrome did not expose a page target');
+}
+
+function send(method, params = {}) {
+  const id = nextId++;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+}
+
+async function evaluate(expression) {
+  const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (result.exceptionDetails) {
+    const details = result.exceptionDetails;
+    throw new Error(`eval failed: ${details.text} ${details.exception?.description || ''}`);
+  }
+  return result.result.value;
+}
+
+async function waitFor(expression, label, timeout = 20000) {
+  const start = Date.now();
+  while (Date.now() - start < timeout) {
+    try {
+      if (await evaluate(expression)) return true;
+    } catch {
+      /* page may be navigating */
+    }
+    await sleep(150);
+  }
+  throw new Error(`timeout waiting for ${label}`);
+}
+
+async function shot(name) {
+  const result = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false });
+  writeFileSync(join(SHOTS, `${name}.png`), Buffer.from(result.data, 'base64'));
+}
+
+async function setViewport(width, height) {
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 640 });
+}
+
+async function clickView(view) {
+  await evaluate(`document.querySelector('.nav-btn[data-view="${view}"]').click(); true`);
+  await waitFor(`!document.getElementById('view-${view}').hidden`, `view ${view}`);
+}
+
+const results = [];
+function check(name, ok, detail = '') {
+  results.push({ name, ok: Boolean(ok), detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? ` — ${detail}` : ''}`);
+}
+
+const layoutProbe = `(() => {
+  const vw = document.documentElement.clientWidth;
+  const offenders = [];
+  for (const el of document.querySelectorAll('body *')) {
+    const style = getComputedStyle(el);
+    if (style.display === 'none' || style.visibility === 'hidden') continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 1 || rect.height <= 1) continue;
+    let scrollable = false;
+    for (let node = el; node && node !== document.body; node = node.parentElement) {
+      const s = getComputedStyle(node);
+      if ((s.overflowX === 'auto' || s.overflowX === 'scroll') && node.scrollWidth > node.clientWidth + 1) { scrollable = true; break; }
+    }
+    if (scrollable) continue;
+    const name = el.tagName + '.' + String(el.className || '').split(' ').join('.');
+    if (rect.right > vw + 1.5) offenders.push(name + ' right=' + Math.round(rect.right) + ' vw=' + vw);
+    if (rect.left < -1.5) offenders.push(name + ' left=' + Math.round(rect.left));
+    if (style.overflowX === 'hidden' && el.scrollWidth > el.clientWidth + 2 && el.clientWidth > 2) {
+      offenders.push('CLIP ' + name + ' sw=' + el.scrollWidth + ' cw=' + el.clientWidth);
+    }
+  }
+  return offenders.slice(0, 12);
+})()`;
+
+try {
+  await connect();
+  await send('Runtime.enable');
+  await send('Page.enable');
+  await send('Log.enable');
+  await setViewport(1440, 1080);
+  await send('Page.navigate', { url: `${BASE}/` });
+  await waitFor("document.readyState === 'complete'", 'load');
+  await waitFor("document.getElementById('tile-objects').textContent === '16'", 'catalog tile', 25000);
+  await waitFor("document.getElementById('cdm-badge').textContent === 'CDM ready'", 'initial CDM', 30000);
+  check('overview boots, catalog loads, screening + CDM complete', true);
+  check('api status online', (await evaluate("document.getElementById('api-status-text').textContent")).includes('online'));
+  check(
+    'globe canvas has drawn pixels',
+    await evaluate(
+      "(() => { const c = document.getElementById('globe'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n > 20000; })()"
+    )
+  );
+  await shot('01-overview-1440');
+
+  await clickView('catalog');
+  await waitFor("document.querySelectorAll('#catalog-rows tr').length === 16", 'catalog rows');
+  await evaluate(
+    "(() => { const el = document.getElementById('catalog-search'); el.value = 'gps'; el.dispatchEvent(new Event('input', { bubbles: true })); return true; })()"
+  );
+  await waitFor("document.querySelectorAll('#catalog-rows tr').length === 2", 'search filter');
+  await evaluate("document.querySelector('.segmented [data-regime=\"GEO\"]').click(); true");
+  await waitFor("document.querySelectorAll('#catalog-rows tr').length === 0", 'empty filter');
+  check('catalog search + regime filter work', await evaluate("!document.getElementById('catalog-empty').hidden"));
+  await evaluate(
+    "document.querySelector('.segmented [data-regime=\"all\"]').click(); (() => { const el = document.getElementById('catalog-search'); el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); })(); true"
+  );
+  await waitFor("document.querySelectorAll('#catalog-rows tr').length === 16", 'catalog reset');
+  await evaluate("document.querySelector('#catalog-rows button[data-act=\"globe\"]').click(); true");
+  await waitFor("!document.getElementById('view-overview').hidden && !document.getElementById('inspector-detail').hidden", 'locate');
+  const inspector = await evaluate("document.getElementById('inspector-detail').innerText.replace(/\\s+/g, ' ').slice(0, 100)");
+  check('catalog "Globe" selects + focuses object', inspector.includes('ISS (ZARYA)'), inspector);
+  await shot('02-overview-selected-1440');
+
+  await clickView('conjunctions');
+  check('conjunction event table populated', await evaluate("document.querySelectorAll('#events-rows tr').length >= 1"));
+  await evaluate("document.querySelector('#events-rows button[data-act=\"analyze\"]').click(); true");
+  await waitFor("document.getElementById('cdm-badge').textContent === 'CDM ready'", 'cdm');
+  const kvn = await evaluate("document.getElementById('cdm-code').textContent.slice(0, 200)");
+  check('CDM KVN rendered', kvn.includes('CCSDS_CDM_VERS') && kvn.includes('MISS_DISTANCE'), kvn.replace(/\n/g, ' | ').slice(0, 80));
+  await shot('03-conjunctions-1440');
+
+  await clickView('threat');
+  await evaluate("document.querySelector('[data-threat-preset=\"approach\"]').click(); true");
+  await waitFor("!document.getElementById('threat-detail').hidden", 'threat result');
+  const high = await evaluate(
+    "({level: document.getElementById('threat-level-badge').textContent, score: document.getElementById('gauge-score').textContent})"
+  );
+  check('threat preset "approach" scores HIGH+', ['HIGH', 'CRITICAL'].includes(high.level), JSON.stringify(high));
+  await evaluate("document.querySelector('[data-threat-preset=\"loiter\"]').click(); true");
+  await waitFor("document.getElementById('threat-level-badge').textContent !== 'HIGH'", 'threat loiter');
+  const loiter = await evaluate("document.getElementById('threat-level-badge').textContent");
+  check('threat preset "loiter" produces LOW/MEDIUM', ['LOW', 'MEDIUM'].includes(loiter), loiter);
+  await shot('04-threat-1440');
+
+  await clickView('entities');
+  await evaluate("document.getElementById('entities-form').requestSubmit(); true");
+  await waitFor("document.querySelectorAll('#entities-cards .entity-card').length >= 2", 'entities');
+  check('entity resolution renders cards', (await evaluate("document.querySelectorAll('.entity-card').length")) === 3);
+  await shot('05-entities-1440');
+
+  await clickView('cot');
+  await evaluate("document.getElementById('cot-form').requestSubmit(); true");
+  await waitFor("document.getElementById('cot-code').textContent.includes('<event')", 'cot');
+  check('CoT XML rendered', await evaluate("document.getElementById('cot-code').textContent.includes('<event')"));
+  await shot('06-cot-1440');
+
+  await clickView('api');
+  await waitFor("document.querySelectorAll('#endpoint-list .endpoint').length >= 8", 'openapi list');
+  check('API reference lists endpoints', true, await evaluate("document.getElementById('endpoints-count').textContent"));
+  await evaluate("document.getElementById('api-form').requestSubmit(); true");
+  await waitFor("!document.getElementById('api-result').hidden", 'api console');
+  check('API console GET /health works', await evaluate("document.getElementById('api-result').textContent.includes('\"status\": \"ok\"')"));
+  await shot('07-api-1440');
+
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); true");
+  await waitFor("document.getElementById('palette').open", 'palette open');
+  await evaluate(
+    "(() => { const i = document.getElementById('palette-input'); i.value = 'hst'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()"
+  );
+  await waitFor("document.querySelectorAll('#palette-list .palette-item').length >= 1", 'palette filtered');
+  const paletteText = await evaluate("document.querySelector('#palette-list .palette-item').innerText.replace(/\\s+/g, ' ')");
+  check('palette finds HST', paletteText.includes('HST'), paletteText);
+  await shot('08-palette-1440');
+  await evaluate("document.getElementById('palette-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); true");
+  await waitFor("!document.getElementById('view-overview').hidden && document.getElementById('inspector-detail').innerText.includes('HST')", 'palette run');
+  check('palette Enter selects object + switches view', true);
+
+  const widths = [320, 390, 768, 1024, 1440, 1920];
+  const views = ['overview', 'catalog', 'conjunctions', 'threat', 'entities', 'cot', 'api'];
+  const layoutIssues = [];
+  for (const width of widths) {
+    await setViewport(width, 900);
+    await sleep(150);
+    for (const view of views) {
+      await evaluate(`document.querySelector('.nav-btn[data-view="${view}"]').click(); true`);
+      await sleep(120);
+      const offenders = await evaluate(layoutProbe);
+      if (offenders.length) layoutIssues.push({ width, view, offenders });
+    }
+  }
+  check(
+    'no horizontal overflow / hidden clipping at 320-1920 for all views',
+    layoutIssues.length === 0,
+    layoutIssues.length ? JSON.stringify(layoutIssues).slice(0, 600) : ''
+  );
+
+  await setViewport(390, 844);
+  await evaluate("document.querySelector('.nav-btn[data-view=\"overview\"]').click(); true");
+  await sleep(250);
+  await shot('09-overview-390');
+  await setViewport(1440, 1080);
+
+  check('no JS exceptions/console errors', errors.length === 0, errors.slice(0, 5).join(' || '));
+  const failed = results.filter((r) => !r.ok);
+  console.log(`\nTOTAL ${results.length}, FAILED ${failed.length}  (screenshots: ${SHOTS})`);
+  writeFileSync(join(SHOTS, 'ui-results.json'), JSON.stringify({ results, errors, layoutIssues }, null, 2));
+  process.exitCode = failed.length ? 1 : 0;
+} catch (error) {
+  console.error('HARNESS ERROR:', error.message);
+  console.error('Collected errors:', errors.slice(0, 8));
+  process.exitCode = 2;
+} finally {
+  try {
+    ws?.close();
+  } catch {
+    /* closing a dead socket is fine */
+  }
+  chrome.kill('SIGTERM');
+  await new Promise((resolve) => {
+    if (chrome.exitCode !== null) {
+      resolve();
+      return;
+    }
+    chrome.once('exit', resolve);
+    setTimeout(resolve, 2000);
+  });
+  try {
+    rmSync(PROFILE, { recursive: true, force: true, maxRetries: 5, retryDelay: 120 });
+  } catch {
+    /* Chrome may still be flushing its profile; the temp dir is harmless */
+  }
+}

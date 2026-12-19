@@ -24,6 +24,10 @@ class PropagateIn(TLEIn):
         max_length=10000,
         description="Times since TLE epoch in minutes.",
     )
+    geodetic: bool = Field(
+        default=False,
+        description="Also return the sub-satellite point: latitude_deg, longitude_deg, altitude_km.",
+    )
 
 
 class StateIn(BaseModel):

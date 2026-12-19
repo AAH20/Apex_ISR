@@ -9,15 +9,17 @@ or ``apex-isr serve``.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 
 from fusion.sgp4 import SGP4Error
 
 from . import __version__, service
-from .landing import render_landing
+from .landing import render_index
 from .schemas import (
     ConjunctionIn,
     CoTIn,
@@ -39,6 +41,9 @@ app = FastAPI(
 
 _VALIDATION_ERRORS = (ValueError, KeyError, TypeError, SGP4Error)
 
+_STATIC_DIR = Path(__file__).resolve().parent / "static"
+app.mount("/assets", StaticFiles(directory=str(_STATIC_DIR)), name="assets")
+
 
 def _run(function: Any, *args: Any, **kwargs: Any) -> dict[str, Any]:
     """Call a service function, mapping validation errors to HTTP 422."""
@@ -49,9 +54,9 @@ def _run(function: Any, *args: Any, **kwargs: Any) -> dict[str, Any]:
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-def landing() -> str:
-    """Human-readable landing console with live propagate and CoT forms."""
-    return render_landing(service.get_info())
+def index() -> str:
+    """Single-page console (orbital picture, catalog, conjunctions, threat, entities, CoT, API)."""
+    return render_index(service.get_info())
 
 
 @app.get("/health")
@@ -66,6 +71,12 @@ def info() -> dict[str, Any]:
     return service.get_info()
 
 
+@app.get("/v1/catalog")
+def catalog() -> dict[str, Any]:
+    """Bundled demo TLE catalog (CelesTrak snapshot shipped with the package)."""
+    return service.get_catalog()
+
+
 @app.post("/v1/tle/parse")
 def parse_tle(payload: TLEIn) -> dict[str, Any]:
     """Parse and validate a TLE pair."""
@@ -75,7 +86,7 @@ def parse_tle(payload: TLEIn) -> dict[str, Any]:
 @app.post("/v1/propagate")
 def propagate(payload: PropagateIn) -> dict[str, Any]:
     """Propagate a TLE with SGP4/SDP4."""
-    return _run(service.propagate, payload.line1, payload.line2, payload.tsince_minutes)
+    return _run(service.propagate, payload.line1, payload.line2, payload.tsince_minutes, geodetic=payload.geodetic)
 
 
 @app.post("/v1/conjunction")

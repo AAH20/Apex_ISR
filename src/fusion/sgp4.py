@@ -706,10 +706,27 @@ class SGP4Propagator:
             tsince: Time since epoch in minutes
 
         Returns:
-            Position vector in km
+            Position vector in km (TEME)
         """
         pos, _ = self.propagate(tsince)
         return pos
+
+    def geodetic(self, tsince: float) -> Tuple[float, float, float]:
+        """Return the sub-satellite point at ``tsince``.
+
+        Uses the element-set Julian date from the reference propagator, so the
+        result is Earth-fixed (WGS-72 ellipsoid): longitude is relative to the
+        Greenwich meridian at that instant.
+
+        Args:
+            tsince: Time since epoch in minutes
+
+        Returns:
+            Tuple of (latitude_deg, longitude_deg, altitude_km)
+        """
+        position, _velocity = self.propagate(tsince)
+        jd = float(self._satrec.jdsatepoch) + float(getattr(self._satrec, "jdsatepochF", 0.0))
+        return CoordinateTransform.teme_to_geodetic(position, float(tsince), jd)
 
     def get_velocity(self, tsince: float) -> np.ndarray:
         """Get velocity at given time.

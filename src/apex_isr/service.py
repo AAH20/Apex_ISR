@@ -9,6 +9,10 @@ error results.
 
 from __future__ import annotations
 
+import json
+import math
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -40,12 +44,32 @@ __all__ = [
     "assess_threat",
     "conjunction_from_states",
     "format_cot",
+    "get_catalog",
     "get_info",
     "parse_tle",
     "propagate",
     "resolve_entities",
     "screen_tles",
 ]
+
+_STATIC_DIR = Path(__file__).resolve().parent / "static"
+
+
+def get_catalog() -> dict[str, Any]:
+    """Return the bundled demo TLE catalog (CelesTrak snapshot shipped with the package)."""
+    return json.loads((_STATIC_DIR / "catalog.json").read_text(encoding="utf-8"))
+
+
+def _epoch_ordinal(tle: Any) -> float:
+    """Julian-day-like ordinal for a TLE epoch (ordinal of Jan 1 + day-of-year - 1)."""
+    year = 1900 + tle.epoch_year if tle.epoch_year >= 57 else 2000 + tle.epoch_year
+    return float(date(year, 1, 1).toordinal()) + (float(tle.epoch_day) - 1.0)
+
+
+def _ordinal_to_iso(ordinal: float) -> str:
+    day = math.floor(ordinal)
+    naive = datetime.fromordinal(day).replace(tzinfo=timezone.utc)
+    return (naive + timedelta(days=ordinal - day)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 UNITS = {
     "time": "minutes since TLE epoch (or seconds for state-vector inputs)",
@@ -139,10 +163,13 @@ def propagate(
     line1: str,
     line2: str,
     tsince_minutes: list[float] | None = None,
+    geodetic: bool = False,
 ) -> dict[str, Any]:
     """Propagate a TLE with SGP4/SDP4 at the requested times.
 
-    Returns positions in km and velocities in km/s in the TEME frame.
+    Returns positions in km and velocities in km/s in the TEME frame. When
+    ``geodetic`` is true each state also carries the sub-satellite point
+    (``latitude_deg``, ``longitude_deg``, ``altitude_km``).
     """
     times = [float(t) for t in (tsince_minutes if tsince_minutes is not None else [0.0])]
     if not times:
@@ -152,13 +179,17 @@ def propagate(
     states: list[dict[str, Any]] = []
     for tsince in times:
         position, velocity = propagator.propagate(tsince)
-        states.append(
-            {
-                "tsince_minutes": tsince,
-                "position_km": [float(v) for v in position],
-                "velocity_km_s": [float(v) for v in velocity],
-            }
-        )
+        state: dict[str, Any] = {
+            "tsince_minutes": tsince,
+            "position_km": [float(v) for v in position],
+            "velocity_km_s": [float(v) for v in velocity],
+        }
+        if geodetic:
+            lat_deg, lon_deg, alt_km = propagator.geodetic(tsince)
+            state["latitude_deg"] = float(lat_deg)
+            state["longitude_deg"] = float(lon_deg)
+            state["altitude_km"] = float(alt_km)
+        states.append(state)
     return {
         "satellite_number": tle.satellite_number,
         "frame": "TEME",
@@ -264,9 +295,12 @@ def screen_tles(
 ) -> dict[str, Any]:
     """Screen a TLE catalog pairwise for close approaches over a time window.
 
-    Sampling is uniform in ``step_minutes`` from the TLE epoch. Each
-    reported event is refined with the linear closest-approach solution
-    at the best sample. Results are sorted by miss distance, ascending.
+    Sampling is uniform in ``step_minutes`` from the reference epoch (the latest
+    element-set epoch in the catalog). Every object is propagated to that common
+    epoch with its epoch offset applied, so states compared at the same sample
+    belong to the same instant even when the TLEs were issued at different times.
+    Each reported event is refined with the linear closest-approach solution at
+    the best sample. Results are sorted by miss distance, ascending.
     """
     if len(tles) < 2:
         raise ValueError("at least two TLEs are required for screening")
@@ -275,10 +309,21 @@ def screen_tles(
     if threshold_km <= 0:
         raise ValueError("threshold_km must be positive")
 
-    objects: list[tuple[int, SGP4Propagator]] = []
+    parsed_entries: list[tuple[int, SGP4Propagator, float, Any]] = []
     for entry in tles:
         parsed = TLEParser.parse(entry["line1"], entry["line2"])
-        objects.append((parsed.satellite_number, SGP4Propagator(parsed)))
+        parsed_entries.append(
+            (parsed.satellite_number, SGP4Propagator(parsed), _epoch_ordinal(parsed), parsed)
+        )
+
+    reference_sat, _reference_prop, reference_epoch, reference_tle = max(parsed_entries, key=lambda item: item[2])
+    del reference_sat
+    objects: list[tuple[int, SGP4Propagator, float]] = [
+        (sat, prop, (reference_epoch - epoch) * 1440.0) for sat, prop, epoch, _tle in parsed_entries
+    ]
+    reference_year = (
+        1900 + reference_tle.epoch_year if reference_tle.epoch_year >= 57 else 2000 + reference_tle.epoch_year
+    )
 
     times: list[float] = []
     t = 0.0
@@ -288,12 +333,12 @@ def screen_tles(
 
     positions: list[list[np.ndarray]] = []
     velocities: list[list[np.ndarray]] = []
-    for _satnum, prop in objects:
+    for _satnum, prop, offset_minutes in objects:
         pos_list: list[np.ndarray] = []
         vel_list: list[np.ndarray] = []
         for tsince in times:
             try:
-                position, velocity = prop.propagate(tsince)
+                position, velocity = prop.propagate(tsince + offset_minutes)
                 pos_list.append(np.asarray(position, dtype=float))
                 vel_list.append(np.asarray(velocity, dtype=float))
             except SGP4Error:
@@ -348,6 +393,9 @@ def screen_tles(
         "window_minutes": float(window_minutes),
         "step_minutes": float(step_minutes),
         "threshold_km": float(threshold_km),
+        "reference_epoch_year": int(reference_year),
+        "reference_epoch_day": float(reference_tle.epoch_day),
+        "reference_epoch_utc": _ordinal_to_iso(reference_epoch),
         "conjunction_events": events,
     }
 

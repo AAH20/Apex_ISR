@@ -1,15 +1,20 @@
-"""Tests for the root landing console (``apex_isr.landing`` + ``GET /``)."""
+"""Tests for the single-page console shipped in ``apex_isr/static``."""
 
 from __future__ import annotations
 
-import html
+import re
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 
 from apex_isr import __version__, service
 from apex_isr.api import app
-from apex_isr.landing import render_landing
+from apex_isr.landing import render_index
+
+ROOT = Path(__file__).resolve().parents[1]
+STATIC = ROOT / "src" / "apex_isr" / "static"
+VIEW_IDS = ("overview", "catalog", "conjunctions", "threat", "entities", "cot", "api")
 
 
 @pytest.fixture(scope="module")
@@ -17,75 +22,119 @@ def client():
     return TestClient(app)
 
 
-class TestRenderLanding:
-    def test_identity_version_and_license(self):
-        page = render_landing(service.get_info())
-        assert "Apex ISR" in page
+class TestRenderIndex:
+    def test_version_injected(self):
+        page = render_index(service.get_info())
         assert __version__ in page
-        assert "AGPL-3.0" in page
+        assert "__VERSION__" not in page
 
-    def test_links_to_docs_health_info(self):
-        page = render_landing(service.get_info())
-        for href in ('href="/docs"', 'href="/redoc"', 'href="/openapi.json"', 'href="/health"', 'href="/v1/info"'):
-            assert href in page
-
-    def test_renders_capabilities_and_not_implemented(self):
-        info = service.get_info()
-        page = render_landing(info)
-        assert html.escape(info["capabilities"][0]) in page
-        assert html.escape(info["not_implemented"][0]) in page
-
-    def test_escapes_untrusted_text(self):
-        page = render_landing(
-            {
-                "version": '0.0.1"><script>alert("pwn")</script>',
-                "license": "<b>AGPL</b>",
-                "capabilities": ["<script>alert('xss-cap')</script>"],
-                "not_implemented": ["<i>none</i>"],
-            }
-        )
-        assert "<script>alert(" not in page
-        assert "&lt;script&gt;" in page
-        assert "<b>AGPL</b>" not in page
-        assert "<i>none</i>" not in page
-
-    def test_console_controls_present(self):
-        page = render_landing(service.get_info())
+    def test_structure_and_assets(self):
+        page = render_index(service.get_info())
         for marker in (
-            'id="propagate-form"',
-            'id="cot-form"',
-            'id="prop-line1"',
-            'id="prop-line2"',
-            'id="prop-minutes"',
-            'id="prop-result"',
-            'id="cot-uid"',
-            'id="cot-result"',
+            '<link rel="stylesheet" href="/assets/styles.css">',
+            '<script defer src="/assets/world.js"></script>',
+            '<script type="module" src="/assets/app.js"></script>',
+            '<canvas id="globe"',
+            'id="palette"',
+            'class="skip-link"',
+            "<main",
+            "<nav",
+            "<footer",
         ):
             assert marker in page
 
-    def test_prefills_iss_tle(self):
-        page = render_landing(service.get_info())
-        assert "1 25544U 98067A" in page
-        assert "2 25544" in page
+    def test_all_views_present(self):
+        page = render_index(service.get_info())
+        for view in VIEW_IDS:
+            assert f'id="view-{view}"' in page
+            assert f'data-view="{view}"' in page
 
-    def test_is_self_contained(self):
-        page = render_landing(service.get_info())
-        assert "http://" not in page
-        assert "https://" not in page
+    def test_escapes_version(self):
+        page = render_index({"version": '<script>alert("x")</script>'})
+        assert "<script>alert(" not in page
+        assert "&lt;script&gt;" in page
 
 
-class TestRootEndpoint:
-    def test_root_serves_html_console(self, client):
+class TestStaticAssets:
+    @pytest.mark.parametrize(
+        ("name", "needle"),
+        [
+            ("styles.css", "--motion-fast"),
+            ("app.js", "createGlobe"),
+            ("globe.js", "createGlobe"),
+            ("world.js", "APEX_LAND"),
+            ("catalog.json", "CelesTrak"),
+        ],
+    )
+    def test_file_exists(self, name, needle):
+        text = (STATIC / name).read_text(encoding="utf-8")
+        assert needle in text
+
+    def test_no_external_urls_in_ui_sources(self):
+        for name in ("index.html", "styles.css", "app.js", "globe.js"):
+            text = (STATIC / name).read_text(encoding="utf-8")
+            assert "http://" not in text, name
+            assert "https://" not in text, name
+
+    def test_reduced_motion_block_is_last(self):
+        css = (STATIC / "styles.css").read_text(encoding="utf-8")
+        marker = "@media (prefers-reduced-motion: reduce)"
+        assert marker in css
+        start = css.index(marker)
+        depth = 0
+        end = None
+        for index in range(start, len(css)):
+            if css[index] == "{":
+                depth += 1
+            elif css[index] == "}":
+                depth -= 1
+                if depth == 0:
+                    end = index
+                    break
+        assert end is not None
+        assert css[end + 1 :].strip() == ""
+        tail = css[start:]
+        assert "--motion-fast: 1ms" in tail
+        assert "animation: none" in tail
+        assert "transition: none" in tail
+
+    def test_no_important_in_styles(self):
+        css = (STATIC / "styles.css").read_text(encoding="utf-8")
+        assert "!important" not in css
+
+    def test_no_inline_style_attributes_in_index(self):
+        page = (STATIC / "index.html").read_text(encoding="utf-8")
+        assert "style=" not in page
+
+    def test_world_data_is_plain_numbers(self):
+        world = (STATIC / "world.js").read_text(encoding="utf-8")
+        body = world.split("=", 1)[1].strip().rstrip(";")
+        assert body.startswith("[[")
+        assert not re.search(r"[A-Za-z<>]", body.replace("e", ""))
+
+
+class TestRootAndAssets:
+    def test_root_serves_console(self, client):
         response = client.get("/")
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/html")
-        body = response.text
-        assert "Apex ISR" in body
-        assert __version__ in body
-        assert "/docs" in body
+        assert "Apex ISR" in response.text
+        assert __version__ in response.text
 
-    def test_root_is_not_json_404(self, client):
-        response = client.get("/")
-        assert response.status_code == 404 or response.status_code == 200
+    @pytest.mark.parametrize(
+        ("path", "content_type"),
+        [
+            ("/assets/styles.css", "text/css"),
+            ("/assets/app.js", "javascript"),
+            ("/assets/globe.js", "javascript"),
+            ("/assets/world.js", "javascript"),
+            ("/assets/catalog.json", "json"),
+        ],
+    )
+    def test_assets_served(self, client, path, content_type):
+        response = client.get(path)
         assert response.status_code == 200
-        assert response.headers["content-type"].startswith("text/html")
+        assert content_type in response.headers["content-type"]
+
+    def test_assets_unknown_returns_404(self, client):
+        assert client.get("/assets/does-not-exist.js").status_code == 404
