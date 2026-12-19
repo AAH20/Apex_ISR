@@ -1,0 +1,73 @@
+"""Definitions of the two contract-growth measures shown in the console."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class GrowthMeasure:
+    """One measured definition, including how edge cases are handled."""
+
+    id: str
+    name: str
+    unit: str
+    definition: str
+    formula: str
+    edge_case: str
+
+    def __post_init__(self) -> None:
+        for field_name in ("id", "name", "unit", "definition", "formula", "edge_case"):
+            value = getattr(self, field_name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"growth measure requires {field_name}")
+
+
+GROWTH_MEASURES: tuple[GrowthMeasure, ...] = (
+    GrowthMeasure(
+        id="time_to_parallel_contracts",
+        name="Time to parallel contracts",
+        unit="days",
+        definition=(
+            "Days from a customer's first contract start to the first start of another "
+            "contract while an earlier contract is still active. A contract with no end "
+            "date is active through the as-of date."
+        ),
+        formula=(
+            "parallel_at - first_started_at; report the median and nearest-rank p25/p75 "
+            "over customers that reached parallel contracts. share_reached = reached / all customers."
+        ),
+        edge_case=(
+            "Windows are half-open [started_at, ended_at): a new contract starting exactly "
+            "when the previous one ends is not parallel. Customers that never overlap stay "
+            "in the share denominator but are excluded from timing quantiles. No customers "
+            "produces null metrics."
+        ),
+    ),
+    GrowthMeasure(
+        id="growth_rate",
+        name="Growth rate",
+        unit="percent per period",
+        definition=(
+            "Period-over-period growth of a non-negative count series such as active "
+            "contracts or customers, plus the compound rate across the whole series."
+        ),
+        formula=(
+            "rate[t] = (count[t] - count[t-1]) / count[t-1]; "
+            "compound = (last / first) ** (1 / (n - 1)) - 1; "
+            "annualised = (1 + compound) ** periods_per_year - 1."
+        ),
+        edge_case=(
+            "A zero previous count makes that period's rate undefined (null), never 100% "
+            "or infinity. The compound rate is undefined with fewer than two periods or a "
+            "zero first period. Negative, boolean and float counts are rejected."
+        ),
+    ),
+)
+
+_BY_ID = {measure.id: measure for measure in GROWTH_MEASURES}
+
+
+def get_measure(measure_id: str) -> GrowthMeasure | None:
+    """Return the registered measure for ``measure_id`` or None for an unknown id."""
+    return _BY_ID.get(measure_id)

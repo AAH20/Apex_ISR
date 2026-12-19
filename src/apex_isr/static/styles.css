@@ -2307,6 +2307,315 @@ dialog.shortcuts::backdrop {
   stroke: var(--danger);
 }
 
+/* ── Buyer-fit and growth workbench ───────────────────────────────────── */
+
+.buyers-banner {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(15, 23, 38, 0.65);
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.buyers-banner strong {
+  color: var(--text);
+}
+
+.icp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.icp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), transparent 45%), var(--panel-2);
+}
+
+.icp-card.is-primary {
+  border-color: rgba(92, 200, 255, 0.38);
+}
+
+.icp-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.icp-name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.icp-badges {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.icp-who {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.icp-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.icp-row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+
+.icp-row dt {
+  padding-top: 1px;
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.icp-row dd {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.icp-proof {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 16px;
+}
+
+.icp-proof li::marker {
+  color: var(--accent);
+}
+
+.growth-measures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.measure-card {
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--panel-2);
+}
+
+.measure-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.measure-name {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.measure-unit {
+  flex: none;
+  color: var(--faint);
+  font-family: var(--mono);
+  font-size: 10.5px;
+}
+
+.measure-card p {
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.measure-card dl {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 8px 0 0;
+}
+
+.measure-card dt {
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.measure-card dd {
+  margin: 0 0 4px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.growth-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+
+.growth-span-field {
+  grid-column: 1 / -1;
+}
+
+.growth-spans {
+  min-height: 220px;
+  resize: vertical;
+  font-size: 11px;
+  line-height: 1.45;
+  white-space: pre;
+}
+
+.growth-status {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding: 4px 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(15, 23, 38, 0.72);
+  color: var(--text-2);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.growth-status.is-illustrative {
+  border-color: rgba(255, 183, 3, 0.5);
+  color: #ffd166;
+}
+
+.growth-status.is-error {
+  border-color: rgba(255, 107, 129, 0.5);
+  color: var(--danger);
+}
+
+.growth-results {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.panel--inset {
+  background: var(--panel-2);
+  box-shadow: none;
+}
+
+.growth-rate-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rate-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px 76px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.rate-row:last-child {
+  border-bottom: 0;
+}
+
+.rate-period {
+  color: var(--muted);
+}
+
+.rate-count {
+  color: var(--text-2);
+  text-align: right;
+}
+
+.rate-value {
+  text-align: right;
+  font-weight: 600;
+}
+
+.rate-value.rate-positive {
+  color: var(--ok);
+}
+
+.rate-value.rate-negative {
+  color: var(--danger);
+}
+
+.rate-value.rate-undefined {
+  color: var(--faint);
+}
+
+@media (max-width: 1023px) {
+  .icp-grid,
+  .growth-measures,
+  .growth-results {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 900px) {
+  .growth-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .icp-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .icp-head {
+    flex-direction: column;
+  }
+
+  .icp-badges {
+    justify-content: flex-start;
+  }
+
+  .growth-spans {
+    min-height: 210px;
+    font-size: 10.5px;
+  }
+}
+
 /* Reduced motion: MUST be the last block so equal-specificity tokens win. */
 @media (prefers-reduced-motion: reduce) {
   :root {

@@ -24,6 +24,7 @@ from .live import LiveFeedError
 from .schemas import (
     ConjunctionIn,
     CoTIn,
+    GrowthAnalyzeIn,
     PassesIn,
     PropagateIn,
     ResolveIn,
@@ -81,6 +82,19 @@ def health() -> dict[str, str]:
 def info() -> dict[str, Any]:
     """Service metadata and capabilities."""
     return service.get_info()
+
+
+@app.get("/v1/buyers")
+def buyers() -> dict[str, Any]:
+    """Ideal customer profiles and the definitions of the growth measures."""
+    return service.get_buyers()
+
+
+@app.post("/v1/growth/analyze")
+def growth_analyze(payload: GrowthAnalyzeIn) -> dict[str, Any]:
+    """Compute time-to-parallel-contracts and growth rates for supplied spans/counts."""
+    spans = [span.model_dump() for span in payload.spans]
+    return _run(service.analyze_growth, payload.as_of, spans, payload.counts, payload.periods_per_year)
 
 
 @app.get("/v1/catalog")

@@ -121,3 +121,37 @@ class CoTIn(BaseModel):
     speed: float | None = Field(default=None, description="Speed in m/s")
     course: float | None = Field(default=None, description="Course in degrees")
     remarks: str | None = Field(default=None, description="Free-text remarks")
+
+
+class ContractSpanIn(BaseModel):
+    """One contract window for growth analysis (UTC ISO-8601 timestamps)."""
+
+    customer_id: str = Field(min_length=1, description="Customer identifier")
+    contract_id: str = Field(min_length=1, description="Contract identifier")
+    started_at: str = Field(description="Contract start (ISO-8601; naive or offset)")
+    ended_at: str | None = Field(
+        default=None,
+        description="Contract end (ISO-8601); null means active through as_of",
+    )
+
+
+class GrowthAnalyzeIn(BaseModel):
+    """Request for time-to-parallel-contracts and growth-rate metrics."""
+
+    as_of: str = Field(description="As-of date (ISO-8601; naive or offset)")
+    spans: list[ContractSpanIn] = Field(
+        default_factory=list,
+        max_length=500,
+        description="Contract spans grouped by customer_id",
+    )
+    counts: list[int] = Field(
+        default_factory=list,
+        max_length=120,
+        description="Non-negative period counts, e.g. active contracts per year",
+    )
+    periods_per_year: int | None = Field(
+        default=None,
+        ge=1,
+        le=365,
+        description="Optional periods per year used to annualise the compound rate",
+    )

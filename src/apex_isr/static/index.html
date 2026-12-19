@@ -102,6 +102,14 @@
         </button>
       </div>
 
+      <div class="nav-group">
+        <span class="nav-heading">Market</span>
+        <button class="nav-btn" type="button" data-view="buyers">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3.2"></circle><path d="M5 20a7 7 0 0 1 14 0"></path><circle cx="19" cy="5" r="2"></circle></svg>
+          <span>Who it's for</span>
+        </button>
+      </div>
+
       <div class="rail-foot">
         <strong>Snapshot</strong><br>
         <span id="rail-epoch">CelesTrak · loading</span>
@@ -869,6 +877,106 @@
           </div>
         </section>
       </div>
+    </section>
+
+    <!-- ── Who it's for ───────────────────────────────────────────────── -->
+    <section class="view" id="view-buyers" data-view="buyers" hidden aria-labelledby="h-buyers">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">Market</p>
+          <h1 id="h-buyers">Who it's for</h1>
+          <p class="lede">Ideal customer profiles grounded in shipped Apex ISR surfaces, plus the contract-timing and growth definitions used to measure adoption.</p>
+        </div>
+        <div class="view-actions">
+          <a class="btn btn-sm" href="/docs">OpenAPI docs</a>
+        </div>
+      </header>
+
+      <div class="buyers-banner" role="note">
+        Every proof point below maps to a surface in this repository. Customer profiles are buyer archetypes, not named customers; the contract workbench is preloaded with an <strong>illustrative scenario</strong>, not company results.
+      </div>
+
+      <section class="panel" aria-labelledby="icp-title">
+        <header class="panel-head">
+          <h2 class="panel-title" id="icp-title">Ideal customer profiles</h2>
+          <span class="panel-sub" id="icp-count">loading</span>
+        </header>
+        <div class="panel-body">
+          <div class="icp-grid" id="icp-grid"></div>
+        </div>
+      </section>
+
+      <section class="panel mt" aria-labelledby="growth-title">
+        <header class="panel-head">
+          <h2 class="panel-title" id="growth-title">Contract growth workbench</h2>
+          <span class="badge badge-warn" id="growth-source">Illustrative scenario</span>
+        </header>
+        <div class="panel-body">
+          <div class="growth-measures" id="growth-measures"></div>
+          <form id="growth-form" class="mt" novalidate>
+            <div class="growth-grid">
+              <div class="field">
+                <label for="growth-as-of">As-of (UTC ISO-8601)</label>
+                <input class="input mono" id="growth-as-of" type="text" value="2026-12-31T00:00:00" spellcheck="false" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="growth-counts">Period counts</label>
+                <input class="input mono" id="growth-counts" type="text" value="6, 9, 14, 22" spellcheck="false" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="growth-periods">Periods per year</label>
+                <select class="input" id="growth-periods">
+                  <option value="1">1 · annual</option>
+                  <option value="4">4 · quarterly</option>
+                  <option value="12">12 · monthly</option>
+                </select>
+              </div>
+              <div class="field growth-span-field">
+                <label for="growth-spans">Contract spans (JSON array, UTC; null or omitted ended_at = active)</label>
+                <textarea class="input mono growth-spans" id="growth-spans" rows="10" spellcheck="false" autocomplete="off"></textarea>
+              </div>
+            </div>
+            <div class="row mt">
+              <button class="btn btn-primary" type="submit" id="growth-run">Compute measures</button>
+              <button class="btn btn-sm" type="button" id="growth-reset">Reset illustrative scenario</button>
+              <span class="growth-status is-illustrative" id="growth-status" role="status">Illustrative scenario loaded.</span>
+            </div>
+          </form>
+          <div class="tiles tiles--spaced" aria-label="Contract growth results">
+            <article class="tile"><p class="tile-label">Median time to parallel</p><p class="tile-value" id="growth-median">–</p><p class="tile-sub" id="growth-median-sub">&nbsp;</p></article>
+            <article class="tile"><p class="tile-label">Reached parallel</p><p class="tile-value" id="growth-reached">–</p><p class="tile-sub" id="growth-reached-sub">&nbsp;</p></article>
+            <article class="tile"><p class="tile-label">Latest growth rate</p><p class="tile-value" id="growth-latest-rate">–</p><p class="tile-sub" id="growth-latest-sub">&nbsp;</p></article>
+            <article class="tile"><p class="tile-label">Compound growth</p><p class="tile-value" id="growth-compound-rate">–</p><p class="tile-sub" id="growth-compound-sub">&nbsp;</p></article>
+          </div>
+          <div class="growth-results">
+            <section class="panel panel--inset" aria-labelledby="growth-customers-title">
+              <header class="panel-head">
+                <h3 class="panel-title" id="growth-customers-title">Customer timing</h3>
+                <span class="panel-sub" id="growth-asof-label">–</span>
+              </header>
+              <div class="panel-body">
+                <div class="table-wrap">
+                  <table class="data" aria-label="Customer contract timing">
+                    <thead><tr><th scope="col">Customer</th><th scope="col" class="num">Contracts</th><th scope="col">First start (UTC)</th><th scope="col">Parallel at (UTC)</th><th scope="col" class="num">Days to parallel</th></tr></thead>
+                    <tbody id="growth-customer-rows"></tbody>
+                  </table>
+                </div>
+                <p class="empty" id="growth-customers-empty" hidden></p>
+              </div>
+            </section>
+            <section class="panel panel--inset" aria-labelledby="growth-series-title">
+              <header class="panel-head">
+                <h3 class="panel-title" id="growth-series-title">Period growth</h3>
+                <span class="panel-sub" id="growth-series-sub">–</span>
+              </header>
+              <div class="panel-body">
+                <div id="growth-rate-list" class="growth-rate-list"></div>
+                <p class="hint" id="growth-rate-note">Rates compare each period with the previous one; a zero prior count is shown as undefined.</p>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
     </section>
   </main>
 

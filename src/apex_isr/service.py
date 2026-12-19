@@ -39,12 +39,21 @@ from isr.entity_resolution import (
 from isr.threat import AlertGenerator, ThreatAssessor
 
 from . import __version__, live
+from .growth import (
+    GROWTH_MEASURES,
+    ICPS,
+    ContractSpan,
+    growth_report,
+    time_to_parallel_contracts,
+)
 
 __all__ = [
     "SGP4Error",
+    "analyze_growth",
     "assess_threat",
     "conjunction_from_states",
     "format_cot",
+    "get_buyers",
     "get_catalog",
     "get_info",
     "live_aviation",
@@ -110,6 +119,7 @@ def get_info() -> dict[str, Any]:
                 "cot",
             ],
             "live": ["catalog", "aviation", "events", "hazards"],
+            "growth": ["icp", "measures", "metrics"],
         },
         "capabilities": [
             "TLE parsing and checksum validation (two-line and three-line sets)",
@@ -128,6 +138,10 @@ def get_info() -> dict[str, Any]:
                 "Optional live feeds: CelesTrak GP/SATCAT refresh, ADS-B + airports + FAA NAS, "
                 "GeoConfirmed + GDELT (+ optional UCDP), USGS + NASA EONET + GDACS + NOAA NHC + WHO"
             ),
+            (
+                "Buyer-fit registry (ideal customer profiles) and contract-growth metrics "
+                "(time to parallel contracts, period and compound growth rates)"
+            ),
         ],
         "accuracy": {
             "reference": "Vallado AIAA 2006-6753 tcppver.out (WGS72, TEME)",
@@ -140,6 +154,134 @@ def get_info() -> dict[str, Any]:
             "Persistent storage, authentication and multi-tenancy",
         ],
         "units": UNITS,
+    }
+
+
+# ─── Buyer-fit and contract-growth analytics ───────────────────────────────
+
+
+def get_buyers() -> dict[str, Any]:
+    """Return the ICP registry and growth-measure definitions for the console."""
+    return {
+        "icps": [
+            {
+                "id": profile.id,
+                "name": profile.name,
+                "priority": profile.priority,
+                "who": profile.who,
+                "job": profile.job,
+                "pain": profile.pain,
+                "proof": list(profile.proof),
+                "first_value": profile.first_value,
+                "entry": profile.entry,
+                "parallel_contracts": profile.parallel_contracts,
+            }
+            for profile in ICPS
+        ],
+        "measures": [
+            {
+                "id": measure.id,
+                "name": measure.name,
+                "unit": measure.unit,
+                "definition": measure.definition,
+                "formula": measure.formula,
+                "edge_case": measure.edge_case,
+            }
+            for measure in GROWTH_MEASURES
+        ],
+    }
+
+
+def _parse_utc_naive(value: str, field_name: str) -> datetime:
+    """Parse an ISO-8601 timestamp, converting offsets to naive UTC."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{field_name} must be an ISO-8601 datetime")
+    text = value.strip()
+    if text.endswith(("Z", "z")):
+        text = text[:-1] + "+00:00"
+    try:
+        parsed = datetime.fromisoformat(text)
+    except ValueError as exc:
+        raise ValueError(f"{field_name}: invalid ISO-8601 datetime") from exc
+    if parsed.tzinfo is not None:
+        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed
+
+
+def _optional_float(value: Any) -> float | None:
+    return None if value is None else float(value)
+
+
+def analyze_growth(
+    as_of: str,
+    spans: list[dict[str, Any]],
+    counts: list[int],
+    periods_per_year: int | None = None,
+) -> dict[str, Any]:
+    """Compute time-to-parallel-contracts and growth metrics for supplied data.
+
+    Nothing is persisted: the payload is an analyst-supplied portfolio or an
+    explicitly illustrative scenario. All arithmetic happens in Decimal inside
+    ``apex_isr.growth.metrics``; JSON output uses floats.
+    """
+    as_of_dt = _parse_utc_naive(as_of, "as_of")
+    parsed_spans: list[ContractSpan] = []
+    for index, item in enumerate(spans):
+        if not isinstance(item, dict):
+            raise TypeError(f"spans[{index}] must be an object")
+        customer_id = item.get("customer_id")
+        contract_id = item.get("contract_id")
+        if not isinstance(customer_id, str) or not customer_id.strip():
+            raise ValueError(f"spans[{index}].customer_id must be non-empty")
+        if not isinstance(contract_id, str) or not contract_id.strip():
+            raise ValueError(f"spans[{index}].contract_id must be non-empty")
+        started_at = _parse_utc_naive(item.get("started_at"), f"spans[{index}].started_at")
+        ended_raw = item.get("ended_at")
+        ended_at = (
+            _parse_utc_naive(ended_raw, f"spans[{index}].ended_at")
+            if ended_raw not in (None, "")
+            else None
+        )
+        parsed_spans.append(
+            ContractSpan(
+                customer_id=customer_id.strip(),
+                contract_id=contract_id.strip(),
+                started_at=started_at,
+                ended_at=ended_at,
+            )
+        )
+
+    parallel = time_to_parallel_contracts(parsed_spans, as_of=as_of_dt)
+    growth = growth_report(counts, periods_per_year=periods_per_year)
+    return {
+        "as_of": as_of_dt.isoformat(),
+        "parallel_contracts": {
+            "customers": parallel.customers,
+            "reached": parallel.reached,
+            "share_reached": _optional_float(parallel.share_reached),
+            "median_days": _optional_float(parallel.median_days),
+            "p25_days": _optional_float(parallel.p25_days),
+            "p75_days": _optional_float(parallel.p75_days),
+            "entries": [
+                {
+                    "customer_id": entry.customer_id,
+                    "contracts": entry.contracts,
+                    "first_started_at": entry.first_started_at.isoformat(),
+                    "parallel_at": entry.parallel_at.isoformat() if entry.parallel_at else None,
+                    "reached_parallel": entry.parallel_at is not None,
+                    "time_to_parallel_days": _optional_float(entry.time_to_parallel_days),
+                }
+                for entry in parallel.entries
+            ],
+        },
+        "growth": {
+            "counts": [int(count) if isinstance(count, int) else float(count) for count in counts],
+            "rates": [_optional_float(rate) for rate in growth.rates],
+            "latest_rate": _optional_float(growth.latest_rate),
+            "compound_rate": _optional_float(growth.compound_rate),
+            "annualised_rate": _optional_float(growth.annualised_rate),
+            "periods_per_year": periods_per_year,
+        },
     }
 
 

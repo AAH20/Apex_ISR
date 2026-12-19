@@ -14,7 +14,7 @@ from apex_isr.landing import render_index
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "src" / "apex_isr" / "static"
-VIEW_IDS = ("overview", "catalog", "conjunctions", "passes", "threat", "entities", "cot", "api", "live")
+VIEW_IDS = ("overview", "catalog", "conjunctions", "passes", "threat", "entities", "cot", "api", "live", "buyers")
 
 
 @pytest.fixture(scope="module")
@@ -56,6 +56,11 @@ class TestRenderIndex:
             'id="measure-readout"',
             'id="shortcuts"',
             'id="shortcuts-open"',
+            'id="icp-grid"',
+            'id="growth-form"',
+            'id="growth-median"',
+            'id="growth-customer-rows"',
+            'id="growth-rate-list"',
             'class="skip-link"',
             "<main",
             "<nav",
@@ -92,6 +97,9 @@ class TestStaticAssets:
             ("app.js", "setMeasureMode"),
             ("app.js", "measureDistanceKm"),
             ("app.js", "updateTimeLabels"),
+            ("app.js", "loadBuyers"),
+            ("app.js", "runGrowthScenario"),
+            ("app.js", "renderGrowthResult"),
             ("globe.js", "createGlobe"),
             ("globe.js", "setOverlays"),
             ("globe.js", "onOverlay"),
@@ -103,6 +111,9 @@ class TestStaticAssets:
             ("styles.css", ".shortcuts-row"),
             ("styles.css", ".globe-panel--expanded"),
             ("styles.css", ".measure-readout"),
+            ("styles.css", ".icp-card"),
+            ("styles.css", ".measure-card"),
+            ("styles.css", ".growth-results"),
             ("world.js", "APEX_LAND"),
             ("catalog.json", "CelesTrak"),
         ],

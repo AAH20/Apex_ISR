@@ -1,0 +1,143 @@
+# Buyer fit, contract timing and growth
+
+This document accompanies the **Who it's for** console view (`GET /` → Market → Who it's for)
+and its two API endpoints:
+
+- `GET /v1/buyers` returns the ideal-customer-profile registry and the growth measure definitions.
+- `POST /v1/growth/analyze` computes contract timing and growth metrics for caller-supplied spans and counts.
+
+The registry is the single source of truth. The console fetches it; it does not keep a second copy of the profiles, formulas or counts. No customer names, contracts, revenue or adoption results are stored in this repository. The workbench loads an explicitly labelled **illustrative scenario** with generic `Customer A`–`Customer D` labels.
+
+---
+
+## Ideal customer profiles
+
+Profiles are ordered with the primary wedge first. Every proof point names a shipped surface or measured property in this repository.
+
+| Priority | Profile | Buyer | Job to be done | First value | Parallel-contract fit |
+|---|---|---|---|---|---|
+| Primary | **Allied space-domain awareness cells** (`ssa-cells`) | Allied SSA desks, conjunction-screening teams and orbital-safety analysts | Screen a catalogue, predict ground-station passes and produce a CCSDS-shaped conjunction message without a black-box platform | Load the bundled 16-object CelesTrak snapshot and run screening, pass prediction or a CDM in one session | Yes: reusable across concurrent screening missions |
+| Primary | **ISR fusion and TAK integration teams** (`fusion-integrators`) | Defense primes, system integrators and mission-software teams | Embed fusion, cross-INT entity resolution, threat scoring and CoT output into an existing operations stack | Call the HTTP/MCP surface or import the Python modules in a local proof-of-concept | Yes: library/API/MCP/container reuse across programmes |
+| Secondary | **Site, route and aviation risk teams** (`site-risk`) | Critical-infrastructure, port, aviation and logistics risk teams | Pull hazards, conflict zones and nearby air traffic around coordinates into an API-driven workflow | Query the live endpoints with site coordinates and read per-source status | Yes: same deployment can serve multiple sites/workstreams |
+| Community | **OSINT research and university labs** (`research-labs`) | University labs, OSINT analysts and independent researchers | Teach, reproduce and extend orbital mechanics and ISR analysis with inspectable code and data | Clone the repository and run the test suite and offline console | No direct parallel-contract motion; distribution and credibility surface |
+
+### Why these profiles can attract the buyer
+
+| Attraction | What is actually shipped |
+|---|---|
+| Local control and reproducibility | Offline console with no external requests; bundled real CelesTrak snapshot; Docker image and Python package |
+| Numerical credibility | SGP4/SDP4 propagator validated against the Vallado AIAA 2006-6753 reference set; documented units and frames |
+| Standards-shaped output | CDM data, CCSDS-style text and CCSDS 508.0-style KVN; CoT v2.0 XML for TAK-family clients |
+| Integration without rip-and-replace | The same service functions back the HTTP API, CLI, MCP stdio server and Python library |
+| Low-friction evaluation | Public AGPL-3.0 source; container image; bundled data; deterministic test suite; live public feeds fetched server-side |
+| Honest perimeter | `GET /v1/info` lists capabilities and the explicit not-implemented list (no persistent storage, authentication or multi-tenancy yet) |
+
+Named buyer archetypes are potential customers, not existing customers. There are no logos, testimonials, revenue figures or contract counts in the registry or console.
+
+---
+
+## Measures
+
+Definitions live in `src/apex_isr/growth/measures.py`; pure calculations live in `src/apex_isr/growth/metrics.py`.
+
+### Time to parallel contracts (`time_to_parallel_contracts`)
+
+**Definition.** Days from a customer's first contract start to the first start of another contract while an earlier contract is still active. A contract with no end date is active through the `as_of` date.
+
+**Formula.** `parallel_at - first_started_at`. Report the median and nearest-rank p25/p75 over customers that reached parallel contracts; `share_reached = reached / all customers`.
+
+**Edge cases.**
+
+- Contract windows are half-open `[started_at, ended_at)`. A new contract starting exactly when the previous one ends is not parallel.
+- Customers that never overlap remain in the `share_reached` denominator but are excluded from timing quantiles.
+- No customers yields null summary fields, never zero or a fabricated value.
+- All internal arithmetic uses `Decimal`. Timestamps must be naive UTC inside the metrics; the API accepts `Z` or offset suffixes and converts them to naive UTC.
+- Reversed windows, timezone-aware inputs passed directly to the metrics and contracts starting after `as_of` raise `ContractViolation`. The API maps validation errors to HTTP 422.
+
+### Growth rate (`growth_rate`)
+
+**Definition.** Period-over-period growth of a non-negative count series such as active contracts or customers, plus compound growth across the whole series.
+
+**Formula.** `rate[t] = (count[t] - count[t-1]) / count[t-1]`; `compound = (last / first) ** (1 / (n - 1)) - 1`; `annualised = (1 + compound) ** periods_per_year - 1`.
+
+**Edge cases.**
+
+- A zero previous count makes that period's rate undefined (`null`), never 100% or infinity.
+- Compound growth is undefined with fewer than two periods or a zero first count.
+- Boolean, floating-point, negative and non-finite counts are rejected.
+- Rates are reported per period. `periods_per_year` is optional and only affects the annualised field.
+
+---
+
+## Illustrative scenario
+
+The console workbench and `tests/test_growth.py` use the same sample to demonstrate the mechanics. **These are generic synthetic inputs, not company results.** The sample uses an as-of date of `2026-12-31T00:00:00`, annual counts `6, 9, 14, 22`, and three of four customers reaching parallel contracts.
+
+| Customer | Contracts | First start (UTC) | Parallel at (UTC) | Days to parallel |
+|---|---:|---|---|---:|
+| Customer A | 2 | 2025-10-01 00:00 | 2026-01-15 00:00 | 106.0 |
+| Customer B | 2 | 2025-12-01 00:00 | 2026-02-01 00:00 | 62.0 |
+| Customer C | 3 | 2026-03-01 00:00 | 2026-08-01 00:00 | 153.0 |
+| Customer D | 1 | 2026-09-01 00:00 | – | – |
+
+Resulting measures: **106.0 days** median time to parallel; **75.0%** reached parallel (3 of 4); p25 62.0 days; p75 153.0 days. Counts `6 → 9 → 14 → 22` give period rates of +50.0%, +55.6% and +57.1%, with a compound rate of **+54.2%** per period (annualised +54.2% for annual periods).
+
+Editing any input changes the source badge to **Custom inputs · not company data**. Nothing is sent anywhere except this service's stateless `/v1/growth/analyze` endpoint, and nothing is persisted.
+
+### API example
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/v1/growth/analyze \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "as_of": "2026-12-31T00:00:00",
+    "spans": [
+      {"customer_id": "Customer A", "contract_id": "A-1", "started_at": "2025-10-01T00:00:00", "ended_at": "2026-04-01T00:00:00"},
+      {"customer_id": "Customer A", "contract_id": "A-2", "started_at": "2026-01-15T00:00:00"}
+    ],
+    "counts": [6, 9, 14, 22],
+    "periods_per_year": 1
+  }'
+```
+
+---
+
+## How sales conversations should use this
+
+1. Open **Who it's for** and start from the buyer's profile. Each card separates the job, the pain, the inspectable proof and the first value so a technical evaluator can check claims in the repository.
+2. Use the **Contract growth workbench** only as a measurement model: load a buyer's real or anonymised portfolio into the JSON field, or leave the illustrative scenario visible and say so. It computes contract-timing and growth definitions transparently; it does not prove demand.
+3. Treat **time to parallel contracts** as an expansion metric: how long after the first award a customer adds a second concurrent contract. Treat **growth rate** as a period-over-period adoption metric on a count series the customer or company supplies.
+4. Pair the product surface with the delivery path: container image or `apex-isr serve`, API docs at `/docs`, MCP stdio server, and the offline console.
+
+### Claim boundaries
+
+| Can say | Do not say |
+|---|---|
+| Public AGPL-3.0 repository with 747 tests and a measured 91.57% coverage result at v0.13.0 | Any named customer, contract, revenue or adoption figure |
+| Illustrative scenario shows how time-to-parallel-contracts and growth rates are computed | That the scenario is traction or forecast |
+| Offline, self-contained console and server-side live-feed fetches | That the product is production multi-tenant, authenticated or persistent |
+| Proof points map to shipped endpoints/modules in this repository | Standards compliance beyond what `GET /v1/info` and the README list |
+
+### Strategic-investor sequencing notes
+
+An intelligence-community strategic investor such as In-Q-Tel weights mission adoption and commercial pull, not open-source stars. Product fit is necessary but not sufficient. Before a strategic submission, close the gates that this repository does not close by itself:
+
+- a commercial pilot or paid evaluation outside government;
+- a US operating structure and export-control review where foreign ownership is present;
+- a named government design partner or pilot;
+- venture backing where the investor's model requires co-investment rather than leading.
+
+Those are eligibility and sequencing gates, not missing UI features. This repository's contribution is a testable product surface, a specific category map (space-domain awareness / orbital safety; ISR fusion and TAK integration; site and route risk; research) and a transparent way to measure expansion via parallel contracts and period growth.
+
+---
+
+## Verification
+
+```bash
+cd ~/Downloads/Apex_ISR
+env -u PYTHONPATH .venv/bin/python -m pytest tests/test_growth.py tests/test_landing.py -q
+env -u PYTHONPATH .venv/bin/python -m pytest -q
+env -u PYTHONPATH .venv/bin/ruff check src/apex_isr tests/test_growth.py tests/test_landing.py
+```
+
+Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load, the illustrative measures compute, a custom series recomputes, reset restores the scenario, and the view is included in the 320–1920 px overflow gate.

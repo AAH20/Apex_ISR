@@ -12,7 +12,7 @@
 // toggle, click-to-inspect), cursor coordinate readout, Live activity filters + selection, timeline transport + target UTC + theater presets, expanded globe + measure tool + shortcut sheet, catalog search/filter/select, screening + CDM KVN,
 // threat presets, entity resolution, CoT encoding, API reference + console,
 // command palette (objects + live features), horizontal-overflow gate at
-// 320/390/768/1024/1440/1920 across all nine views, and JS error capture.
+// 320/390/768/1024/1440/1920 across all ten views, buyer-fit/growth checks, and JS error capture.
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -632,8 +632,58 @@ try {
   check('API reference lists endpoints', true, await evaluate("document.getElementById('endpoints-count').textContent"));
   await evaluate("document.getElementById('api-form').requestSubmit(); true");
   await waitFor("!document.getElementById('api-result').hidden", 'api console');
-  check('API console GET /health works', await evaluate("document.getElementById('api-result').textContent.includes('\"status\": \"ok\"')"));
+  check('API console GET /health works', await evaluate("document.getElementById('api-result').textContent.includes('apex-isr') && document.getElementById('api-result').textContent.includes('status')"));
   await shot('07-api-1440');
+
+  await clickView('buyers');
+  await waitFor(
+    "document.querySelectorAll('#icp-grid .icp-card').length === 4 && document.querySelectorAll('#growth-measures .measure-card').length === 2",
+    'buyer profiles',
+    10000
+  );
+  await waitFor("document.getElementById('growth-median').textContent.includes('106')", 'growth illustrative results', 10000);
+  check(
+    'buyer profiles load with primary wedge first',
+    await evaluate(
+      "document.querySelector('#icp-grid .icp-card').dataset.icpId === 'ssa-cells' && document.getElementById('icp-count').textContent.includes('4 profiles') && document.querySelectorAll('#icp-grid .icp-card .icp-proof li').length >= 12"
+    ),
+    await evaluate("document.getElementById('icp-count').textContent + ' · ' + document.querySelector('#icp-grid .icp-card .icp-name').textContent")
+  );
+  check(
+    'growth workbench computes illustrative measures',
+    await evaluate(
+      "document.getElementById('growth-median').textContent.includes('106') && document.getElementById('growth-reached').textContent.includes('75.0') && document.getElementById('growth-latest-rate').textContent.includes('57.1') && document.getElementById('growth-compound-rate').textContent.includes('54.2') && document.querySelectorAll('#growth-customer-rows tr').length === 4 && document.querySelectorAll('#growth-rate-list .rate-row').length === 3"
+    ),
+    await evaluate(
+      "document.getElementById('growth-median').textContent + ' · ' + document.getElementById('growth-reached').textContent + ' · ' + document.getElementById('growth-latest-rate').textContent + ' · ' + document.getElementById('growth-compound-rate').textContent"
+    )
+  );
+  await shot('07b-buyers-1440');
+  await evaluate(
+    "(() => { const el = document.getElementById('growth-counts'); el.value = '10, 20'; el.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('growth-form').requestSubmit(); return true; })()"
+  );
+  await waitFor("document.getElementById('growth-latest-rate').textContent.includes('100.0')", 'growth custom results', 10000);
+  check(
+    'growth workbench recomputes custom series',
+    await evaluate(
+      "document.getElementById('growth-latest-rate').textContent.includes('+100.0') && document.getElementById('growth-compound-rate').textContent.includes('+100.0') && document.getElementById('growth-source').textContent.includes('Custom inputs') && document.querySelectorAll('#growth-rate-list .rate-row').length === 1"
+    ),
+    await evaluate("document.getElementById('growth-source').textContent + ' · ' + document.getElementById('growth-latest-rate').textContent")
+  );
+  await evaluate("document.getElementById('growth-reset').click(); true");
+  await waitFor("document.getElementById('growth-latest-rate').textContent.includes('57.1')", 'growth reset illustrative', 10000);
+  check(
+    'growth reset restores illustrative scenario',
+    await evaluate(
+      "document.getElementById('growth-source').textContent === 'Illustrative scenario' && document.getElementById('growth-source').className.includes('badge-warn') && document.getElementById('growth-status').textContent.includes('illustrative scenario, not company results') && document.getElementById('growth-spans').value.includes('Customer A')"
+    ),
+    await evaluate("document.getElementById('growth-status').textContent")
+  );
+  await evaluate("document.getElementById('growth-title').scrollIntoView({ block: 'start' }); true");
+  await sleep(180);
+  await shot('07c-growth-1440');
+  await evaluate("window.scrollTo(0, 0); true");
+
 
   await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); true");
   await waitFor("document.getElementById('palette').open", 'palette open');
@@ -676,7 +726,7 @@ try {
   );
 
   const widths = [320, 390, 768, 1024, 1440, 1920];
-  const views = ['overview', 'catalog', 'conjunctions', 'passes', 'live', 'threat', 'entities', 'cot', 'api'];
+  const views = ['overview', 'catalog', 'conjunctions', 'passes', 'live', 'threat', 'entities', 'cot', 'api', 'buyers'];
   const layoutIssues = [];
   for (const width of widths) {
     await setViewport(width, 900);

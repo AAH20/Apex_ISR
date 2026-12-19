@@ -4,7 +4,7 @@ Open sensor-fusion and orbital-analysis toolkit: TLE parsing, SGP4/SDP4 propagat
 conjunction analysis, Kalman filtering, track management, cross-INT entity resolution
 and threat assessment — usable as a Python library, an HTTP API, a CLI and an MCP server.
 
-**704 tests** · **Python 3.10–3.12** · **numpy + sgp4 + FastAPI** · **AGPL-3.0**
+**747 tests** · **Python 3.10–3.12** · **numpy + sgp4 + FastAPI** · **AGPL-3.0**
 
 ---
 
@@ -44,6 +44,7 @@ and threat assessment — usable as a Python library, an HTTP API, a CLI and an 
 | `isr` | `threat.py` | Weighted threat scoring, intent inference, behavior patterns, alert generation |
 | `isr` | `cot.py` | Cursor-on-Target (CoT) v2.0 XML event encoding for TAK-family clients |
 | `apex_isr` | `api.py`, `landing.py`, `static/`, `cli.py`, `mcp_server.py`, `service.py`, `schemas.py`, `live.py` | FastAPI service + self-contained console at `/` (static assets under `/assets`), `apex-isr` CLI, MCP stdio server, shared service functions and on-demand live-feed fetchers |
+| `apex_isr` | `growth/icp.py`, `growth/measures.py`, `growth/metrics.py` | Ideal-customer-profile registry, growth measure definitions, and pure Decimal contract-timing and growth-rate metrics |
 
 ## What is not implemented yet
 
@@ -52,6 +53,7 @@ This is stated explicitly so nobody plans around capabilities that do not exist:
 - Particle filter, IMM, JPDA / MHT / GNN data association
 - STANAG 4607 formatting
 - Persistent storage, authentication and multi-tenancy (the `/` console is an unauthenticated client of the same API)
+- Persistent customer or contract records (growth metrics are computed from caller-supplied spans and are not stored)
 - INT sources beyond the six listed (there is no FININT module)
 
 `GET /v1/info` (and `apex-isr info`) returns this same capability inventory.
@@ -94,6 +96,8 @@ Interactive OpenAPI docs at `http://127.0.0.1:8000/docs`. `GET /` serves the con
 | `GET` | `/` | Console UI (orbital globe, catalog, screening, passes, threat, entities, CoT, API console) |
 | `GET` | `/health` | Liveness probe |
 | `GET` | `/v1/info` | Version, capabilities, explicit not-implemented list |
+| `GET` | `/v1/buyers` | Ideal customer profiles and growth-measure definitions (registry-backed) |
+| `POST` | `/v1/growth/analyze` | Compute time-to-parallel-contracts and period/compound growth rates from supplied spans and counts |
 | `GET` | `/v1/catalog` | Bundled CelesTrak demo catalog (16 real element sets, provenance metadata) |
 | `GET` | `/v1/catalog/live` | Refresh the bundled catalog objects from live CelesTrak GP (7 groups) + SATCAT; snapshot objects kept as fallback |
 | `GET` | `/v1/live/hazards` | Live hazards: USGS earthquakes, NASA EONET, GDACS, NOAA NHC, WHO outbreaks |
@@ -169,6 +173,12 @@ modules + Canvas 2D, no framework, no CDN, no external requests):
 - **Entities** — observations JSON → resolved entity cards with confidence meters.
 - **CoT export** — form prefilled from the selected object's sub-satellite point.
 - **API reference** — endpoint list from `/openapi.json` plus a live request console.
+- **Who it's for** — four ideal-customer-profile cards (primary wedge first) grounded in shipped
+  API, library, console and deployment surfaces, plus a **Contract growth workbench**. The
+  workbench carries definitions for **time to parallel contracts** and **growth rate** and
+  computes a scenario through `POST /v1/growth/analyze`. It starts with a labelled
+  illustrative scenario (generic `Customer A`–`Customer D`, not company results); editing inputs
+  relabels it as custom inputs. See [`docs/ICP_GROWTH.md`](docs/ICP_GROWTH.md).
 
 Keyboard and accessibility: `⌘K` / `Ctrl+K` opens the command palette (views, objects,
 actions and loaded live map features — search `Ukraine` or an airport callsign to jump to
@@ -181,10 +191,11 @@ console over the DevTools protocol: boot, screening + CDM, globe live layers (pl
 source status, layer toggle, overlay click inspector), cursor coordinate readout, prioritized
 Live activity filters + selection, timeline transport + target UTC + theater presets, expanded
 globe focus mode (button, `F`, `Esc`), great-circle measure mode (two-point distance + bearing,
-`M`, `Esc`), keyboard shortcut sheet, palette search over live features, pass prediction +
-TCA-to-globe jump, live feeds (hazards, conflict zones, air traffic), catalog live refresh,
-threat presets, entities, CoT, API console, command palette, and a horizontal-overflow/clipping
-check at 320/390/768/1024/1440/1920 across all views (51 checks):
+`M`, `Esc`), keyboard shortcut sheet, buyer-fit cards + contract growth workbench (illustrative
+and custom series), palette search over live features, pass prediction + TCA-to-globe jump,
+live feeds (hazards, conflict zones, air traffic), catalog live refresh, threat presets,
+entities, CoT, API console, command palette, and a horizontal-overflow/clipping check at
+320/390/768/1024/1440/1920 across all views (55 checks):
 
 ```bash
 node scripts/ui_smoke.mjs http://127.0.0.1:8000 --shots ./ui-shots
@@ -239,7 +250,7 @@ server-side only when called.
 ## Hosted deployment (Render free tier)
 
 On each `v*` tag `.github/workflows/publish.yml` builds a multi-arch (`linux/amd64`,
-`linux/arm64`) image and pushes it to `ghcr.io/aah20/apex-isr` (public; tags `0.12.0`, `0.12`,
+`linux/arm64`) image and pushes it to `ghcr.io/aah20/apex-isr` (public; tags `0.13.0`, `0.13`,
 `latest`). `render.yaml` is the Blueprint for a free Render web service (512 MB, spins down
 after 15 minutes idle, `healthCheckPath: /health`, region `frankfurt`).
 
@@ -361,8 +372,8 @@ The evolution dimension (`evaluation/evolve.py`) runs a 16-generation genetic se
 
 ## Test suite
 
-**704 tests** collected across 19 active files (plus `tests/_unimplemented/`, which is
-quarantined via `norecursedirs` and excluded from collection). Coverage is **91.61%** (line
+**747 tests** collected across 20 active files (plus `tests/_unimplemented/`, which is
+quarantined via `norecursedirs` and excluded from collection). Coverage is **91.57%** (line
 coverage over `src/`, measured with pytest-cov).
 
 | File | Tests |
@@ -382,15 +393,16 @@ coverage over `src/`, measured with pytest-cov).
 | `tests/test_vallado.py` | 17 |
 | `tests/test_cot.py` | 25 |
 | `tests/test_deploy_render.py` | 18 |
-| `tests/test_landing.py` | 43 |
+| `tests/test_landing.py` | 49 |
 | `tests/test_catalog_and_geo.py` | 11 |
 | `tests/test_passes.py` | 26 |
 | `tests/test_live_feeds.py` | 40 |
-| **Total** | **704** |
+| `tests/test_growth.py` | 37 |
+| **Total** | **747** |
 
 ```bash
 pytest --cov=src --cov-report=term-missing --cov-fail-under=90
-ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py tests/test_deploy_render.py tests/test_landing.py tests/test_catalog_and_geo.py tests/test_passes.py tests/test_live_feeds.py evaluation benchmarks scripts
+ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py tests/test_deploy_render.py tests/test_landing.py tests/test_catalog_and_geo.py tests/test_passes.py tests/test_live_feeds.py tests/test_growth.py evaluation benchmarks scripts
 ```
 
 CI runs on Python 3.10, 3.11 and 3.12: editable install with `.[api,dev]`, ruff on the service
@@ -401,7 +413,7 @@ layer and evaluation/benchmark code, advisory flake8, and pytest with a 90% cove
 
 ## Free data sources (competitor research)
 
-[`docs/FREE_DATA_SOURCES.md`](docs/FREE_DATA_SOURCES.md) maps the free APIs and public data sources behind ARGOS ATLAS, God's Eye View and OSIRIS — 104 sources with auth model, free limits, licence/commercial notes, competitor usage and a dated keyless reachability probe ([`docs/free-data-sources-probe.json`](docs/free-data-sources-probe.json): 44/47 endpoints HTTP 200 on 2026-12-19). Machine-readable catalog: [`docs/free-data-sources.json`](docs/free-data-sources.json); re-run the probe with `python scripts/probe_free_sources.py`. The four P0 rows are wired since v0.6.0 as `/v1/catalog/live`, `/v1/live/aviation`, `/v1/live/events` and `/v1/live/hazards` (keyless, server-side, per-source status with graceful degradation); v0.7.0 plots hazards, conflicts and Cairo ADS-B traffic as toggleable layers on the Overview globe with a click-through inspector and command-palette search; v0.8.0 adds timeline playback, ±15 min stepping, and theater presets; v0.9.0 adds a prioritized, keyboard-selectable Live activity rail beside the inspector; v0.10.0 adds Live activity category filters and a cursor lat/lon readout using inverse orthographic projection; v0.11.0 adds an expanded globe focus mode with keyboard controls, a keyboard shortcut sheet, and target UTC timestamps in the picture subtitle; v0.12.0 adds a great-circle measurement tool with distance, nautical miles and initial bearing.
+[`docs/FREE_DATA_SOURCES.md`](docs/FREE_DATA_SOURCES.md) maps the free APIs and public data sources behind ARGOS ATLAS, God's Eye View and OSIRIS — 104 sources with auth model, free limits, licence/commercial notes, competitor usage and a dated keyless reachability probe ([`docs/free-data-sources-probe.json`](docs/free-data-sources-probe.json): 44/47 endpoints HTTP 200 on 2026-12-19). Machine-readable catalog: [`docs/free-data-sources.json`](docs/free-data-sources.json); re-run the probe with `python scripts/probe_free_sources.py`. The four P0 rows are wired since v0.6.0 as `/v1/catalog/live`, `/v1/live/aviation`, `/v1/live/events` and `/v1/live/hazards` (keyless, server-side, per-source status with graceful degradation); v0.7.0 plots hazards, conflicts and Cairo ADS-B traffic as toggleable layers on the Overview globe with a click-through inspector and command-palette search; v0.8.0 adds timeline playback, ±15 min stepping, and theater presets; v0.9.0 adds a prioritized, keyboard-selectable Live activity rail beside the inspector; v0.10.0 adds Live activity category filters and a cursor lat/lon readout using inverse orthographic projection; v0.11.0 adds an expanded globe focus mode with keyboard controls, a keyboard shortcut sheet, and target UTC timestamps in the picture subtitle; v0.12.0 adds a great-circle measurement tool with distance, nautical miles and initial bearing; v0.13.0 adds ideal-customer-profile cards grounded in shipped surfaces and a contract growth workbench computing time to parallel contracts and period/compound growth rates from labelled scenarios.
 
 ---
 

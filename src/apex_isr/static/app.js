@@ -15,6 +15,7 @@ const VIEWS = {
   entities: 'Entities',
   cot: 'CoT export',
   api: 'API reference',
+  buyers: "Who it's for",
 };
 
 const SAMPLE_OBSERVATIONS = [
@@ -63,6 +64,23 @@ const THREAT_PRESETS = {
   distant: { speed: 250, bearing: 10, range: 20, altitude: 9000, hits: 2, size: 1, status: 'unknown', maneuver: false },
 };
 
+// Illustrative only: generic customer labels, never presented as company data.
+const ILLUSTRATIVE_CONTRACT_SCENARIO = {
+  as_of: '2026-12-31T00:00:00',
+  counts: [6, 9, 14, 22],
+  periods_per_year: 1,
+  spans: [
+    { customer_id: 'Customer A', contract_id: 'A-1', started_at: '2025-10-01T00:00:00', ended_at: '2026-04-01T00:00:00' },
+    { customer_id: 'Customer A', contract_id: 'A-2', started_at: '2026-01-15T00:00:00', ended_at: null },
+    { customer_id: 'Customer B', contract_id: 'B-1', started_at: '2025-12-01T00:00:00', ended_at: '2026-05-01T00:00:00' },
+    { customer_id: 'Customer B', contract_id: 'B-2', started_at: '2026-02-01T00:00:00', ended_at: null },
+    { customer_id: 'Customer C', contract_id: 'C-1', started_at: '2026-03-01T00:00:00', ended_at: '2026-06-01T00:00:00' },
+    { customer_id: 'Customer C', contract_id: 'C-2', started_at: '2026-06-01T00:00:00', ended_at: '2026-09-01T00:00:00' },
+    { customer_id: 'Customer C', contract_id: 'C-3', started_at: '2026-08-01T00:00:00', ended_at: '2026-12-01T00:00:00' },
+    { customer_id: 'Customer D', contract_id: 'D-1', started_at: '2026-09-01T00:00:00', ended_at: null },
+  ],
+};
+
 const state = {
   version: '',
   view: 'overview',
@@ -100,6 +118,12 @@ const state = {
   posToken: 0,
   offsetTimer: 0,
   openapiLoaded: false,
+  buyersLoaded: false,
+  buyersBusy: false,
+  buyers: null,
+  growthBusy: false,
+  growthUsingIllustrative: true,
+  growthInitialized: false,
   toastTimer: 0,
   paletteItems: [],
   paletteIndex: 0,
@@ -2050,6 +2074,7 @@ function showView(name, { replaceHash = false } = {}) {
   if (name === 'conjunctions' && !state.screen && !state.screenBusy && state.catalog) runScreen();
   if (name === 'passes' && !state.passes && !state.passesBusy && state.catalog) predictPasses();
   if (name === 'live' && !state.liveLoaded && !state.liveBusy) loadLiveFeeds();
+  if (name === 'buyers' && !state.buyersLoaded && !state.buyersBusy) loadBuyers();
   if (name !== 'overview') stopTimeline();
   if (name === 'overview' && !state.globeLayersPrimed) {
     state.globeLayersPrimed = true;
@@ -2531,6 +2556,294 @@ function setupShortcuts() {
   });
 }
 
+/* ── Buyer-fit and growth workbench ─────────────────────────────────── */
+
+function formatUtcInput(iso) {
+  if (!iso) return '–';
+  return String(iso).replace('T', ' ').slice(0, 16);
+}
+
+function formatScenarioSpans(spans) {
+  return `[\n${spans.map((span) => `  ${JSON.stringify(span)}`).join(',\n')}\n]`;
+}
+
+function formatSignedPercent(value) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return 'undefined';
+  const percent = Number(value) * 100;
+  return `${percent > 0 ? '+' : ''}${percent.toFixed(1)}%`;
+}
+
+function lockOrDefaults(value, digits = 1) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) return '–';
+  return `${Number(value).toFixed(digits)} days`;
+}
+
+function renderICPProfiles(data) {
+  const grid = q('icp-grid');
+  if (!grid) return;
+  const priorityLabels = { primary: 'Primary wedge', secondary: 'Secondary', community: 'Community' };
+  // Every interpolated value passes through escapeHtml; no raw registry HTML is inserted.
+  grid.innerHTML = data.icps
+    .map((icp) => {
+      const priority = escapeHtml(icp.priority);
+      const priorityClass = icp.priority === 'primary' ? 'badge badge-ok' : 'badge badge-muted';
+      const parallelBadge = icp.parallel_contracts
+        ? '<span class="badge badge-warn">Parallel-contract fit</span>'
+        : '';
+      const proofs = (icp.proof || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+      return (
+        `<article class="icp-card${icp.priority === 'primary' ? ' is-primary' : ''}" data-icp-id="${escapeHtml(icp.id)}">` +
+        `<div class="icp-head"><h3 class="icp-name">${escapeHtml(icp.name)}</h3>` +
+        `<div class="icp-badges"><span class="${priorityClass}">${escapeHtml(priorityLabels[icp.priority] || priority)}</span>${parallelBadge}</div></div>` +
+        `<p class="icp-who">${escapeHtml(icp.who)}</p>` +
+        `<dl class="icp-facts">` +
+        `<div class="icp-row"><dt>Job</dt><dd>${escapeHtml(icp.job)}</dd></div>` +
+        `<div class="icp-row"><dt>Pain</dt><dd>${escapeHtml(icp.pain)}</dd></div>` +
+        `<div class="icp-row"><dt>Proof</dt><dd><ul class="icp-proof">${proofs}</ul></dd></div>` +
+        `<div class="icp-row"><dt>First value</dt><dd>${escapeHtml(icp.first_value)}</dd></div>` +
+        `<div class="icp-row"><dt>Entry</dt><dd>${escapeHtml(icp.entry)}</dd></div>` +
+        `</dl></article>`
+      );
+    })
+    .join('');
+  const count = q('icp-count');
+  if (count) count.textContent = `${data.icps.length} profiles · primary wedge first`;
+}
+
+function renderGrowthMeasures(measures) {
+  const node = q('growth-measures');
+  if (!node) return;
+  // Every interpolated value passes through escapeHtml; no raw registry HTML is inserted.
+  node.innerHTML = measures
+    .map(
+      (measure) =>
+        `<article class="measure-card" data-measure-id="${escapeHtml(measure.id)}">` +
+        `<div class="measure-head"><h3 class="measure-name">${escapeHtml(measure.name)}</h3>` +
+        `<span class="measure-unit">${escapeHtml(measure.unit)}</span></div>` +
+        `<p>${escapeHtml(measure.definition)}</p>` +
+        `<dl><dt>Formula</dt><dd>${escapeHtml(measure.formula)}</dd>` +
+        `<dt>Edge cases</dt><dd>${escapeHtml(measure.edge_case)}</dd></dl></article>`
+    )
+    .join('');
+}
+
+function renderGrowthResult(result) {
+  const parallel = result.parallel_contracts || {};
+  const growth = result.growth || {};
+  const median = q('growth-median');
+  const medianSub = q('growth-median-sub');
+  if (median) median.textContent = lockOrDefaults(parallel.median_days);
+  if (medianSub) {
+    medianSub.textContent =
+      parallel.median_days === null || parallel.median_days === undefined
+        ? 'no customer reached parallel yet'
+        : `p25 ${fmt(parallel.p25_days, 1)} · p75 ${fmt(parallel.p75_days, 1)} days`;
+  }
+  const reached = q('growth-reached');
+  const reachedSub = q('growth-reached-sub');
+  if (reached) {
+    reached.textContent =
+      parallel.share_reached === null || parallel.share_reached === undefined
+        ? '–'
+        : `${fmt(Number(parallel.share_reached) * 100, 1)}%`;
+  }
+  if (reachedSub) reachedSub.textContent = `${parallel.reached ?? 0} of ${parallel.customers ?? 0} customers reached parallel`;
+  const latest = q('growth-latest-rate');
+  const latestSub = q('growth-latest-sub');
+  if (latest) latest.textContent = formatSignedPercent(growth.latest_rate);
+  if (latestSub) {
+    latestSub.textContent =
+      (growth.rates || []).length === 0
+        ? 'needs at least two periods'
+        : `last period · ${(growth.counts || []).length} periods in the series`;
+  }
+  const compound = q('growth-compound-rate');
+  const compoundSub = q('growth-compound-sub');
+  if (compound) compound.textContent = formatSignedPercent(growth.compound_rate);
+  if (compoundSub) {
+    compoundSub.textContent =
+      growth.annualised_rate === null || growth.annualised_rate === undefined
+        ? 'per period · set periods per year to annualise'
+        : `per period · annualised ${formatSignedPercent(growth.annualised_rate)}`;
+  }
+  const asOf = q('growth-asof-label');
+  if (asOf) asOf.textContent = `as of ${formatUtcInput(result.as_of)} UTC`;
+  const seriesSub = q('growth-series-sub');
+  if (seriesSub) {
+    const count = (growth.counts || []).length;
+    seriesSub.textContent = `${count} period${count === 1 ? '' : 's'} · ${growth.periods_per_year ? `${growth.periods_per_year}/yr` : 'not annualised'}`;
+  }
+  const rows = q('growth-customer-rows');
+  const empty = q('growth-customers-empty');
+  const entries = parallel.entries || [];
+  if (rows) {
+    // Customer ids come from analyst-supplied input; every value is escaped.
+    rows.innerHTML = entries
+      .map(
+        (entry) =>
+          `<tr><td>${escapeHtml(entry.customer_id)}</td>` +
+          `<td class="num">${escapeHtml(entry.contracts)}</td>` +
+          `<td>${escapeHtml(formatUtcInput(entry.first_started_at))}</td>` +
+          `<td>${entry.parallel_at ? escapeHtml(formatUtcInput(entry.parallel_at)) : '–'}</td>` +
+          `<td class="num">${entry.time_to_parallel_days === null || entry.time_to_parallel_days === undefined ? '–' : escapeHtml(fmt(entry.time_to_parallel_days, 1))}</td></tr>`
+      )
+      .join('');
+  }
+  if (empty) {
+    empty.hidden = entries.length > 0;
+    empty.textContent = entries.length ? '' : 'Add at least one contract span to compute customer timing.';
+  }
+  const rateList = q('growth-rate-list');
+  if (rateList) {
+    const rates = growth.rates || [];
+    if (!rates.length) {
+      rateList.innerHTML = '<p class="empty">Add at least two period counts to compute growth rates.</p>';
+    } else {
+      rateList.innerHTML = rates
+        .map((rate, index) => {
+          const value = Number(rate);
+          const cls = rate === null || rate === undefined ? 'rate-undefined' : value > 0 ? 'rate-positive' : value < 0 ? 'rate-negative' : '';
+          return (
+            `<div class="rate-row"><span class="rate-period">Period ${index + 2}</span>` +
+            `<span class="rate-count">${escapeHtml((growth.counts || [])[index + 1] ?? '–')}</span>` +
+            `<span class="rate-value ${cls}">${escapeHtml(formatSignedPercent(rate))}</span></div>`
+          );
+        })
+        .join('');
+    }
+  }
+}
+
+function resetGrowthForm(run = true) {
+  const scenario = ILLUSTRATIVE_CONTRACT_SCENARIO;
+  q('growth-as-of').value = scenario.as_of;
+  q('growth-counts').value = scenario.counts.join(', ');
+  q('growth-periods').value = String(scenario.periods_per_year);
+  q('growth-spans').value = formatScenarioSpans(scenario.spans);
+  state.growthUsingIllustrative = true;
+  const source = q('growth-source');
+  if (source) {
+    source.textContent = 'Illustrative scenario';
+    source.className = 'badge badge-warn';
+  }
+  const status = q('growth-status');
+  if (status) {
+    status.textContent = 'Illustrative scenario loaded.';
+    status.className = 'growth-status is-illustrative';
+  }
+  if (run) runGrowthScenario();
+}
+
+async function runGrowthScenario() {
+  if (state.growthBusy) return;
+  const status = q('growth-status');
+  const setStatus = (message) => {
+    if (status) status.textContent = message;
+  };
+  let spans;
+  try {
+    spans = JSON.parse(q('growth-spans').value);
+    if (!Array.isArray(spans)) throw new Error('spans must be a JSON array');
+  } catch (error) {
+    setStatus(`Invalid spans JSON: ${error.message}`);
+    toast(`Spans JSON is invalid: ${error.message}`, true);
+    return;
+  }
+  const countsRaw = q('growth-counts').value.trim();
+  const counts = countsRaw ? countsRaw.split(',').map((part) => Number(part.trim())) : [];
+  if (counts.some((value) => !Number.isInteger(value) || value < 0)) {
+    setStatus('Counts must be non-negative integers separated by commas.');
+    toast('Counts must be non-negative integers separated by commas.', true);
+    return;
+  }
+  const periodsValue = q('growth-periods').value;
+  const periods = periodsValue ? Number(periodsValue) : null;
+  state.growthBusy = true;
+  const button = q('growth-run');
+  if (button) button.disabled = true;
+  setStatus('Computing…');
+  try {
+    const result = await api('POST', '/v1/growth/analyze', {
+      as_of: q('growth-as-of').value.trim(),
+      spans,
+      counts,
+      periods_per_year: periods,
+    });
+    renderGrowthResult(result);
+    const source = q('growth-source');
+    if (source) {
+      source.textContent = state.growthUsingIllustrative ? 'Illustrative scenario' : 'Custom inputs · not company data';
+      source.className = state.growthUsingIllustrative ? 'badge badge-warn' : 'badge badge-ok';
+    }
+    if (status) status.className = state.growthUsingIllustrative ? 'growth-status is-illustrative' : 'growth-status';
+    setStatus(
+      state.growthUsingIllustrative
+        ? 'Computed from the illustrative scenario, not company results.'
+        : 'Computed from the inputs above.'
+    );
+  } catch (error) {
+    setStatus(`Could not compute: ${error.message}`);
+    toast(`Growth analysis failed: ${error.message}`, true);
+  } finally {
+    state.growthBusy = false;
+    if (button) button.disabled = false;
+  }
+}
+
+async function loadBuyers() {
+  if (state.buyersBusy || state.buyersLoaded) return;
+  state.buyersBusy = true;
+  const count = q('icp-count');
+  if (count) count.textContent = 'loading';
+  try {
+    const data = await api('GET', '/v1/buyers');
+    if (!data || !Array.isArray(data.icps) || !Array.isArray(data.measures)) {
+      throw new Error('Buyer profile response is malformed');
+    }
+    state.buyers = data;
+    state.buyersLoaded = true;
+    renderICPProfiles(data);
+    renderGrowthMeasures(data.measures);
+    if (!state.growthInitialized) {
+      state.growthInitialized = true;
+      resetGrowthForm(false);
+    }
+    await runGrowthScenario();
+  } catch (error) {
+    if (count) count.textContent = 'unavailable';
+    const grid = q('icp-grid');
+    if (grid) grid.innerHTML = `<p class="empty">Could not load buyer profiles: ${escapeHtml(error.message)}</p>`;
+    const status = q('growth-status');
+    if (status) status.textContent = `Could not load growth definitions: ${error.message}`;
+    toast(`Buyer profiles failed to load: ${error.message}`, true);
+  } finally {
+    state.buyersBusy = false;
+  }
+}
+
+function setupBuyers() {
+  const form = q('growth-form');
+  if (!form) return;
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    runGrowthScenario();
+  });
+  q('growth-reset').addEventListener('click', () => resetGrowthForm(true));
+  form.addEventListener('input', () => {
+    state.growthUsingIllustrative = false;
+    const source = q('growth-source');
+    if (source) {
+      source.textContent = 'Custom inputs · not company data';
+      source.className = 'badge badge-ok';
+    }
+    const status = q('growth-status');
+    if (status) {
+      status.textContent = 'Inputs changed. Compute to refresh the measures.';
+      status.className = 'growth-status';
+    }
+  });
+}
+
 function setupPalette() {
   q('cmd-open').addEventListener('click', openPalette);
   q('palette-input').addEventListener('input', () => {
@@ -2590,6 +2903,7 @@ async function boot() {
   setupLive();
   setupCot();
   setupApi();
+  setupBuyers();
   setupPalette();
   setupShortcuts();
   setupGlobe();
