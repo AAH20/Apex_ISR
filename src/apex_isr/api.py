@@ -12,10 +12,12 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 
 from fusion.sgp4 import SGP4Error
 
 from . import __version__, service
+from .landing import render_landing
 from .schemas import (
     ConjunctionIn,
     CoTIn,
@@ -44,6 +46,12 @@ def _run(function: Any, *args: Any, **kwargs: Any) -> dict[str, Any]:
         return function(*args, **kwargs)
     except _VALIDATION_ERRORS as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def landing() -> str:
+    """Human-readable landing console with live propagate and CoT forms."""
+    return render_landing(service.get_info())
 
 
 @app.get("/health")

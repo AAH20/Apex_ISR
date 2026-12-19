@@ -4,7 +4,7 @@ Open sensor-fusion and orbital-analysis toolkit: TLE parsing, SGP4/SDP4 propagat
 conjunction analysis, Kalman filtering, track management, cross-INT entity resolution
 and threat assessment — usable as a Python library, an HTTP API, a CLI and an MCP server.
 
-**584 tests** · **Python 3.10–3.12** · **numpy + sgp4 + FastAPI** · **AGPL-3.0**
+**593 tests** · **Python 3.10–3.12** · **numpy + sgp4 + FastAPI** · **AGPL-3.0**
 
 ---
 
@@ -41,7 +41,7 @@ and threat assessment — usable as a Python library, an HTTP API, a CLI and an 
 | `isr` | `dissemination.py` | Product generation, formatting, priority routing, coalition sharing and classification handling |
 | `isr` | `threat.py` | Weighted threat scoring, intent inference, behavior patterns, alert generation |
 | `isr` | `cot.py` | Cursor-on-Target (CoT) v2.0 XML event encoding for TAK-family clients |
-| `apex_isr` | `api.py`, `cli.py`, `mcp_server.py`, `service.py`, `schemas.py` | FastAPI service, `apex-isr` CLI, MCP stdio server and shared service functions |
+| `apex_isr` | `api.py`, `landing.py`, `cli.py`, `mcp_server.py`, `service.py`, `schemas.py` | FastAPI service (HTML console at `/`), `apex-isr` CLI, MCP stdio server and shared service functions |
 
 ## What is not implemented yet
 
@@ -83,10 +83,13 @@ apex-isr serve --host 127.0.0.1 --port 8000
 uvicorn apex_isr.api:app --host 127.0.0.1 --port 8000
 ```
 
-Interactive OpenAPI docs at `http://127.0.0.1:8000/docs`.
+Interactive OpenAPI docs at `http://127.0.0.1:8000/docs`. `GET /` serves a self-contained
+HTML console (inline CSS/JS, no external requests) with links to the docs and live
+propagate / CoT forms.
 
 | Method | Path | Purpose |
 |---|---|---|
+| `GET` | `/` | HTML landing console (capabilities, docs links, live propagate and CoT forms) |
 | `GET` | `/health` | Liveness probe |
 | `GET` | `/v1/info` | Version, capabilities, explicit not-implemented list |
 | `POST` | `/v1/tle/parse` | Parse a TLE pair into orbital elements |
@@ -160,7 +163,7 @@ service.
 ## Hosted deployment (Render free tier)
 
 On each `v*` tag `.github/workflows/publish.yml` builds a multi-arch (`linux/amd64`,
-`linux/arm64`) image and pushes it to `ghcr.io/aah20/apex-isr` (public; tags `0.3.0`, `0.3`,
+`linux/arm64`) image and pushes it to `ghcr.io/aah20/apex-isr` (public; tags `0.3.1`, `0.3`,
 `latest`). `render.yaml` is the Blueprint for a free Render web service (512 MB, spins down
 after 15 minutes idle, `healthCheckPath: /health`, region `frankfurt`).
 
@@ -282,7 +285,7 @@ The evolution dimension (`evaluation/evolve.py`) runs a 16-generation genetic se
 
 ## Test suite
 
-**584 tests** collected across 15 active files (plus `tests/_unimplemented/`, which is
+**593 tests** collected across 16 active files (plus `tests/_unimplemented/`, which is
 quarantined via `norecursedirs` and excluded from collection). Coverage is **91.6%** (line
 coverage over `src/`, measured with pytest-cov).
 
@@ -303,11 +306,12 @@ coverage over `src/`, measured with pytest-cov).
 | `tests/test_vallado.py` | 17 |
 | `tests/test_cot.py` | 25 |
 | `tests/test_deploy_render.py` | 18 |
-| **Total** | **584** |
+| `tests/test_landing.py` | 9 |
+| **Total** | **593** |
 
 ```bash
 pytest --cov=src --cov-report=term-missing --cov-fail-under=90
-ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py tests/test_deploy_render.py evaluation benchmarks scripts
+ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py tests/test_deploy_render.py tests/test_landing.py evaluation benchmarks scripts
 ```
 
 CI runs on Python 3.10, 3.11 and 3.12: editable install with `.[api,dev]`, ruff on the service

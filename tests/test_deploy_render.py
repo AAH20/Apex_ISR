@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from apex_isr import __version__
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "deploy_render.py"
 
@@ -125,7 +127,7 @@ class TestHealth:
 
 
 class TestDryRun:
-    def test_dry_run_prints_plan_without_secret(self):
+    def test_dry_run_prints_plan_without_secret(self, dr):
         env = dict(os.environ, RENDER_API_KEY="rnd_super_secret_value")
         proc = subprocess.run(
             [sys.executable, str(SCRIPT), "--dry-run", "--owner-id", "tea-test"],
@@ -139,11 +141,13 @@ class TestDryRun:
         assert "rnd_super_secret_value" not in proc.stdout
         assert "rnd_super_secret_value" not in proc.stderr
         doc = json.loads(proc.stdout)
+        expected_image = dr.default_image()
         assert doc["dry_run"] is True
-        assert doc["image"] == "ghcr.io/aah20/apex-isr:0.3.0"
+        assert doc["image"] == expected_image
+        assert expected_image == f"ghcr.io/aah20/apex-isr:{__version__}"
         assert doc["requests"][0]["method"] == "GET"
         create = next(r for r in doc["requests"] if r["method"] == "POST")
-        assert create["body"]["image"]["imagePath"] == "ghcr.io/aah20/apex-isr:0.3.0"
+        assert create["body"]["image"]["imagePath"] == expected_image
         assert create["body"]["serviceDetails"]["plan"] == "free"
         assert create["body"]["serviceDetails"]["healthCheckPath"] == "/health"
 

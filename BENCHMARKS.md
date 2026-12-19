@@ -1,6 +1,6 @@
 # Apex ISR Benchmarks
 
-Generated: 2026-12-18T17:15:57Z · version 0.3.0
+Generated: 2026-12-19T07:39:17Z · version 0.3.1
 
 ## Environment
 
@@ -11,16 +11,16 @@ Generated: 2026-12-18T17:15:57Z · version 0.3.0
 
 | Benchmark | Kind | Operations / requests | Median time | Throughput / latency |
 |---|---|---|---|---|
-| `tle_parse` | throughput | 2,000 | 35.5 ms | 56,265 ops/s |
-| `sgp4_propagate_near` | throughput | 20,000 | 17.5 ms | 1,145,555 ops/s |
-| `sgp4_propagate_deep` | throughput | 10,000 | 10.2 ms | 979,212 ops/s |
-| `conjunction_from_states` | throughput | 1,000 | 22.6 ms | 44,332 ops/s |
-| `screen_8sat_24h` | throughput | 3 | 32.6 ms | 92 ops/s |
-| `threat_assess` | throughput | 2,000 | 31.4 ms | 63,788 ops/s |
-| `resolve_entities_100` | throughput | 50 | 341.0 ms | 147 ops/s |
-| `track_process_detection` | throughput | 5,000 | 59.6 ms | 83,867 ops/s |
-| `api_health` | latency | 200 | 1.26 ms p50 | p50 1.26 ms · p95 3.50 ms |
-| `api_propagate` | latency | 50 | 1.20 ms p50 | p50 1.20 ms · p95 2.37 ms |
+| `tle_parse` | throughput | 2,000 | 22.3 ms | 89,705 ops/s |
+| `sgp4_propagate_near` | throughput | 20,000 | 15.8 ms | 1,262,430 ops/s |
+| `sgp4_propagate_deep` | throughput | 10,000 | 9.4 ms | 1,059,186 ops/s |
+| `conjunction_from_states` | throughput | 1,000 | 20.5 ms | 48,766 ops/s |
+| `screen_8sat_24h` | throughput | 3 | 27.4 ms | 109 ops/s |
+| `threat_assess` | throughput | 2,000 | 16.4 ms | 122,262 ops/s |
+| `resolve_entities_100` | throughput | 50 | 262.6 ms | 190 ops/s |
+| `track_process_detection` | throughput | 5,000 | 7.3 ms | 687,797 ops/s |
+| `api_health` | latency | 200 | 0.92 ms p50 | p50 0.92 ms · p95 1.05 ms |
+| `api_propagate` | latency | 50 | 0.99 ms p50 | p50 0.99 ms · p95 1.26 ms |
 
 ## Method
 
