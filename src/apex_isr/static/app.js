@@ -70,6 +70,7 @@ const state = {
   tracks: new Map(),
   selectedId: null,
   offsetMinutes: 0,
+  timelineTimer: null,
   refEpochMs: 0,
   filter: { text: '', regime: 'all' },
   screen: null,
@@ -1921,6 +1922,7 @@ function showView(name, { replaceHash = false } = {}) {
   if (name === 'conjunctions' && !state.screen && !state.screenBusy && state.catalog) runScreen();
   if (name === 'passes' && !state.passes && !state.passesBusy && state.catalog) predictPasses();
   if (name === 'live' && !state.liveLoaded && !state.liveBusy) loadLiveFeeds();
+  if (name !== 'overview') stopTimeline();
   if (name === 'overview' && !state.globeLayersPrimed) {
     state.globeLayersPrimed = true;
     primeGlobeLayers();
@@ -1933,6 +1935,66 @@ function syncFromHash() {
 }
 
 /* ── Wiring ──────────────────────────────────────────────────────────── */
+
+const TIMELINE_STEP = 15;
+const TIMELINE_LIMIT = 1440;
+const THEATER_PRESETS = {
+  global: { lat: 16, lon: 20, zoom: 1 },
+  mena: { lat: 28, lon: 35, zoom: 1.12 },
+  europe: { lat: 50, lon: 15, zoom: 1.1 },
+  indo: { lat: 15, lon: 110, zoom: 1.06 },
+  americas: { lat: 15, lon: -80, zoom: 1.06 },
+};
+
+function setTimeOffset(minutes) {
+  const raw = Number(minutes);
+  if (!Number.isFinite(raw)) return;
+  const clamped = Math.max(
+    -TIMELINE_LIMIT,
+    Math.min(TIMELINE_LIMIT, Math.round(raw / TIMELINE_STEP) * TIMELINE_STEP)
+  );
+  state.offsetMinutes = clamped;
+  const slider = q('time-offset');
+  if (slider) slider.value = String(clamped);
+  q('time-offset-out').textContent = `${offsetLabel()} min`;
+  q('globe-sub').textContent = `Sub-satellite points · ${offsetLabel()} min`;
+  scheduleOffsetRefresh();
+}
+
+function stopTimeline() {
+  if (state.timelineTimer) {
+    window.clearInterval(state.timelineTimer);
+    state.timelineTimer = null;
+  }
+  const button = q('time-play');
+  if (button) {
+    button.setAttribute('aria-pressed', 'false');
+    button.textContent = '▶ Play';
+  }
+}
+
+function startTimeline() {
+  if (state.timelineTimer) return;
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    toast('Timeline playback stays off with reduced-motion enabled');
+    return;
+  }
+  if (state.offsetMinutes >= TIMELINE_LIMIT) setTimeOffset(-TIMELINE_LIMIT);
+  const button = q('time-play');
+  button.setAttribute('aria-pressed', 'true');
+  button.textContent = '❚❚ Pause';
+  state.timelineTimer = window.setInterval(() => {
+    if (state.view !== 'overview' || document.hidden) return;
+    const next = state.offsetMinutes + TIMELINE_STEP;
+    setTimeOffset(next > TIMELINE_LIMIT ? -TIMELINE_LIMIT : next);
+  }, 700);
+}
+
+function setActiveTheater(key) {
+  document.querySelectorAll('.theater-btn').forEach((button) => {
+    button.setAttribute('aria-pressed', button.dataset.theater === key ? 'true' : 'false');
+  });
+}
 
 function setupClock() {
   const node = q('utc-clock');
@@ -1969,15 +2031,27 @@ function setupGlobe() {
   });
   q('globe-zoom-in').addEventListener('click', () => globe.zoomBy(1.12));
   q('globe-zoom-out').addEventListener('click', () => globe.zoomBy(0.89));
-  q('globe-reset').addEventListener('click', () => globe.reset());
-
-  const offset = q('time-offset');
-  offset.addEventListener('input', () => {
-    state.offsetMinutes = Number(offset.value);
-    q('time-offset-out').textContent = `${offsetLabel()} min`;
-    q('globe-sub').textContent = `Sub-satellite points · ${offsetLabel()} min`;
-    scheduleOffsetRefresh();
+  q('globe-reset').addEventListener('click', () => {
+    globe.reset();
+    setActiveTheater('global');
   });
+  document.querySelectorAll('.theater-btn').forEach((button) => {
+    button.addEventListener('click', () => {
+      const preset = THEATER_PRESETS[button.dataset.theater];
+      if (!preset) return;
+      setActiveTheater(button.dataset.theater);
+      globe.focusRegion(preset.lat, preset.lon, preset.zoom);
+    });
+  });
+  canvas.addEventListener('pointerdown', () => setActiveTheater(null));
+  q('time-back').addEventListener('click', () => setTimeOffset(state.offsetMinutes - TIMELINE_STEP));
+  q('time-play').addEventListener('click', () => {
+    if (state.timelineTimer) stopTimeline();
+    else startTimeline();
+  });
+  q('time-forward').addEventListener('click', () => setTimeOffset(state.offsetMinutes + TIMELINE_STEP));
+  q('time-now').addEventListener('click', () => setTimeOffset(0));
+  q('time-offset').addEventListener('input', (event) => setTimeOffset(Number(event.target.value)));
 }
 
 function setupNav() {

@@ -691,6 +691,12 @@ export function createGlobe(canvas, { onSelect, onOverlay } = {}) {
       view.zoom = 1;
       draw();
     },
+    focusRegion(lat, lon, zoom = 1) {
+      view.lon0 = lon;
+      view.lat0 = clamp(lat, -75, 75);
+      view.zoom = clamp(zoom, 0.8, 1.32);
+      draw();
+    },
     getView() {
       return { ...view };
     },

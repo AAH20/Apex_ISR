@@ -183,10 +183,25 @@
                 <span><i class="swatch-geo"></i>GEO <b id="legend-geo">–</b></span>
               </div>
             </div>
+            <div class="theater-row" role="group" aria-label="Theater presets">
+              <span class="theater-label">Theater</span>
+              <button class="chip theater-btn" type="button" data-theater="global" aria-pressed="true">Global</button>
+              <button class="chip theater-btn" type="button" data-theater="mena" aria-pressed="false">MENA</button>
+              <button class="chip theater-btn" type="button" data-theater="europe" aria-pressed="false">Europe</button>
+              <button class="chip theater-btn" type="button" data-theater="indo" aria-pressed="false">Indo-Pacific</button>
+              <button class="chip theater-btn" type="button" data-theater="americas" aria-pressed="false">Americas</button>
+            </div>
             <div class="range-row">
               <label for="time-offset">Time offset</label>
               <input type="range" id="time-offset" min="-1440" max="1440" step="15" value="0">
               <output id="time-offset-out" for="time-offset">T+0 min</output>
+            </div>
+            <div class="timeline-bar" role="group" aria-label="Timeline transport">
+              <button class="btn btn-sm" type="button" id="time-back" aria-label="Step back 15 minutes">−15 min</button>
+              <button class="btn btn-sm timeline-play" type="button" id="time-play" aria-pressed="false">▶ Play</button>
+              <button class="btn btn-sm" type="button" id="time-forward" aria-label="Step forward 15 minutes">+15 min</button>
+              <button class="btn btn-sm" type="button" id="time-now">Now</button>
+              <span class="timeline-hint" id="timeline-hint">15 min steps · 24 h range</span>
             </div>
           </div>
         </section>

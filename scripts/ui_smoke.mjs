@@ -9,7 +9,7 @@
 // dependencies: it talks to Chrome DevTools Protocol directly.
 //
 // Covers: boot, health pill, globe pixels + live layer overlays (plot, layer
-// toggle, click-to-inspect), catalog search/filter/select, screening + CDM KVN,
+// toggle, click-to-inspect), timeline transport + theater presets, catalog search/filter/select, screening + CDM KVN,
 // threat presets, entity resolution, CoT encoding, API reference + console,
 // command palette (objects + live features), horizontal-overflow gate at
 // 320/390/768/1024/1440/1920 across all nine views, and JS error capture.
@@ -280,6 +280,44 @@ try {
   }
   await evaluate("window.scrollTo(0, 0); true");
   await sleep(120);
+
+  await evaluate("document.getElementById('time-now').click(); true");
+  await evaluate("document.getElementById('time-forward').click(); true");
+  check(
+    'timeline step +15 advances offset',
+    (await evaluate("document.getElementById('time-offset-out').textContent")) === 'T+15 min',
+    await evaluate("document.getElementById('time-offset-out').textContent")
+  );
+  await evaluate("document.getElementById('time-back').click(); true");
+  check(
+    'timeline step -15 returns to T+0',
+    (await evaluate("document.getElementById('time-offset-out').textContent")) === 'T+0 min'
+  );
+  await evaluate("document.getElementById('time-play').click(); true");
+  await waitFor("document.getElementById('time-play').getAttribute('aria-pressed') === 'true'", 'timeline playing');
+  await sleep(1600);
+  const playedOffset = await evaluate("document.getElementById('time-offset-out').textContent");
+  check('timeline playback advances the picture', playedOffset !== 'T+0 min' && playedOffset.startsWith('T+'), playedOffset);
+  await evaluate("document.getElementById('time-play').click(); true");
+  await waitFor("document.getElementById('time-play').getAttribute('aria-pressed') === 'false'", 'timeline paused');
+  await evaluate("document.getElementById('time-now').click(); true");
+  await sleep(150);
+  check(
+    'timeline Now resets to T+0',
+    (await evaluate("document.getElementById('time-offset-out').textContent")) === 'T+0 min'
+  );
+  await evaluate("document.querySelector('.theater-btn[data-theater=\"europe\"]').click(); true");
+  check(
+    'theater preset sets Europe active',
+    await evaluate(
+      "document.querySelector('.theater-btn[data-theater=\"europe\"]').getAttribute('aria-pressed') === 'true' && document.querySelector('.theater-btn[data-theater=\"global\"]').getAttribute('aria-pressed') === 'false'"
+    )
+  );
+  await evaluate("document.getElementById('globe-reset').click(); true");
+  check(
+    'reset view restores Global theater',
+    await evaluate("document.querySelector('.theater-btn[data-theater=\"global\"]').getAttribute('aria-pressed') === 'true'")
+  );
 
   await clickView('catalog');
   await waitFor("document.querySelectorAll('#catalog-rows tr').length === 16", 'catalog rows');
