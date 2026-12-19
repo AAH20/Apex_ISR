@@ -38,7 +38,7 @@ from isr.entity_resolution import (
 )
 from isr.threat import AlertGenerator, ThreatAssessor
 
-from . import __version__
+from . import __version__, live
 
 __all__ = [
     "SGP4Error",
@@ -47,6 +47,10 @@ __all__ = [
     "format_cot",
     "get_catalog",
     "get_info",
+    "live_aviation",
+    "live_catalog",
+    "live_events",
+    "live_hazards",
     "parse_tle",
     "passes",
     "propagate",
@@ -105,6 +109,7 @@ def get_info() -> dict[str, Any]:
                 "threat",
                 "cot",
             ],
+            "live": ["catalog", "aviation", "events", "hazards"],
         },
         "capabilities": [
             "TLE parsing and checksum validation (two-line and three-line sets)",
@@ -119,6 +124,10 @@ def get_info() -> dict[str, Any]:
             "Cross-INT entity resolution across HUMINT/SIGINT/GEOINT/OSINT/MASINT/CYBINT",
             "Threat scoring, intent inference, behavior patterns and alert generation",
             "Dissemination product generation, priority routing and coalition sharing",
+            (
+                "Optional live feeds: CelesTrak GP/SATCAT refresh, ADS-B + airports + FAA NAS, "
+                "GeoConfirmed + GDELT (+ optional UCDP), USGS + NASA EONET + GDACS + NOAA NHC + WHO"
+            ),
         ],
         "accuracy": {
             "reference": "Vallado AIAA 2006-6753 tcppver.out (WGS72, TEME)",
@@ -582,3 +591,26 @@ def resolve_entities(observations: list[dict[str, Any]]) -> dict[str, Any]:
             for entity in entities
         ],
     }
+
+
+# ─── Optional live feeds ────────────────────────────────────────────────────
+
+
+def live_catalog() -> dict[str, Any]:
+    """Refresh the bundled catalog objects from live CelesTrak GP groups + SATCAT."""
+    return live.build_live_catalog(get_catalog())
+
+
+def live_aviation(lat: float = 30.0444, lon: float = 31.2357, radius_nm: float = 250.0) -> dict[str, Any]:
+    """Live ADS-B aircraft, nearby airports and FAA NAS advisories around a point."""
+    return live.get_aviation(lat, lon, radius_nm)
+
+
+def live_events(limit: int = 20) -> dict[str, Any]:
+    """Live conflict metadata (GeoConfirmed), headlines (GDELT) and optional UCDP events."""
+    return live.get_events(limit)
+
+
+def live_hazards(limit: int = 25) -> dict[str, Any]:
+    """Live hazards from USGS, NASA EONET, GDACS, NOAA NHC and WHO."""
+    return live.get_hazards(limit)

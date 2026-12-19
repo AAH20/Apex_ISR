@@ -14,7 +14,7 @@ from apex_isr.landing import render_index
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "src" / "apex_isr" / "static"
-VIEW_IDS = ("overview", "catalog", "conjunctions", "passes", "threat", "entities", "cot", "api")
+VIEW_IDS = ("overview", "catalog", "conjunctions", "passes", "threat", "entities", "cot", "api", "live")
 
 
 @pytest.fixture(scope="module")
@@ -36,6 +36,8 @@ class TestRenderIndex:
             '<script type="module" src="/assets/app.js"></script>',
             '<canvas id="globe"',
             'id="palette"',
+            'id="live-refresh"',
+            'id="catalog-refresh"',
             'class="skip-link"',
             "<main",
             "<nav",
@@ -61,6 +63,7 @@ class TestStaticAssets:
         [
             ("styles.css", "--motion-fast"),
             ("app.js", "createGlobe"),
+            ("app.js", "loadLiveFeeds"),
             ("globe.js", "createGlobe"),
             ("world.js", "APEX_LAND"),
             ("catalog.json", "CelesTrak"),
@@ -105,6 +108,12 @@ class TestStaticAssets:
     def test_no_inline_style_attributes_in_index(self):
         page = (STATIC / "index.html").read_text(encoding="utf-8")
         assert "style=" not in page
+
+    def test_element_ids_are_unique(self, client):
+        page = client.get("/").text
+        ids = re.findall(r'\bid="([^"]+)"', page)
+        duplicates = sorted({item for item in ids if ids.count(item) > 1})
+        assert duplicates == []
 
     def test_world_data_is_plain_numbers(self):
         world = (STATIC / "world.js").read_text(encoding="utf-8")

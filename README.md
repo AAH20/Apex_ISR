@@ -4,7 +4,7 @@ Open sensor-fusion and orbital-analysis toolkit: TLE parsing, SGP4/SDP4 propagat
 conjunction analysis, Kalman filtering, track management, cross-INT entity resolution
 and threat assessment — usable as a Python library, an HTTP API, a CLI and an MCP server.
 
-**642 tests** · **Python 3.10–3.12** · **numpy + sgp4 + FastAPI** · **AGPL-3.0**
+**684 tests** · **Python 3.10–3.12** · **numpy + sgp4 + FastAPI** · **AGPL-3.0**
 
 ---
 
@@ -43,7 +43,7 @@ and threat assessment — usable as a Python library, an HTTP API, a CLI and an 
 | `isr` | `dissemination.py` | Product generation, formatting, priority routing, coalition sharing and classification handling |
 | `isr` | `threat.py` | Weighted threat scoring, intent inference, behavior patterns, alert generation |
 | `isr` | `cot.py` | Cursor-on-Target (CoT) v2.0 XML event encoding for TAK-family clients |
-| `apex_isr` | `api.py`, `landing.py`, `static/`, `cli.py`, `mcp_server.py`, `service.py`, `schemas.py` | FastAPI service + self-contained console at `/` (static assets under `/assets`), `apex-isr` CLI, MCP stdio server and shared service functions |
+| `apex_isr` | `api.py`, `landing.py`, `static/`, `cli.py`, `mcp_server.py`, `service.py`, `schemas.py`, `live.py` | FastAPI service + self-contained console at `/` (static assets under `/assets`), `apex-isr` CLI, MCP stdio server, shared service functions and on-demand live-feed fetchers |
 
 ## What is not implemented yet
 
@@ -95,6 +95,10 @@ Interactive OpenAPI docs at `http://127.0.0.1:8000/docs`. `GET /` serves the con
 | `GET` | `/health` | Liveness probe |
 | `GET` | `/v1/info` | Version, capabilities, explicit not-implemented list |
 | `GET` | `/v1/catalog` | Bundled CelesTrak demo catalog (16 real element sets, provenance metadata) |
+| `GET` | `/v1/catalog/live` | Refresh the bundled catalog objects from live CelesTrak GP (7 groups) + SATCAT; snapshot objects kept as fallback |
+| `GET` | `/v1/live/hazards` | Live hazards: USGS earthquakes, NASA EONET, GDACS, NOAA NHC, WHO outbreaks |
+| `GET` | `/v1/live/events` | Live GeoConfirmed conflicts + GDELT headlines; optional UCDP events with `UCDP_ACCESS_TOKEN` |
+| `GET` | `/v1/live/aviation` | Live ADS-B (adsb.lol), nearby airports (OurAirports) and FAA NAS status around `lat`/`lon`/`radius_nm` (≤ 250 nm) |
 | `POST` | `/v1/tle/parse` | Parse a TLE pair into orbital elements |
 | `POST` | `/v1/propagate` | SGP4/SDP4 propagation at requested times (minutes since epoch); `geodetic: true` adds sub-satellite `latitude_deg`, `longitude_deg`, `altitude_km` |
 | `POST` | `/v1/passes` | Ground-station pass prediction for one TLE: look angles, AOS/TCA/LOS (UTC), max elevation; complete passes only |
@@ -119,6 +123,13 @@ curl -s -X POST http://127.0.0.1:8000/v1/propagate \
 Invalid input (bad checksum, malformed TLE, unknown INT source) returns HTTP 422 with a
 `detail` message.
 
+Live-feed endpoints fetch public sources **server-side** on demand and return per-source
+`status` records (`ok`, `count`, `error`, plus `skipped` for optional sources). Responses are
+cached in-process for short TTLs (hazards 120 s, aviation 30 s, events and catalog 300 s); a
+feed returns HTTP 502 only when every source for that feed fails. `UCDP_ACCESS_TOKEN` is
+optional — without it UCDP is reported as skipped and the feed still works. No request leaves
+the browser console; live data is always proxied through the API.
+
 ---
 
 ## Console UI
@@ -130,13 +141,17 @@ modules + Canvas 2D, no framework, no CDN, no external requests):
   from the solar position, ground tracks, sub-satellite markers), time-offset slider,
   inspector and data provenance.
 - **Catalog** — search and regime filter over the bundled CelesTrak snapshot, live
-  altitude at the selected time offset, locate on globe and prefill CoT.
+  altitude at the selected time offset, locate on globe and prefill CoT; **Refresh from
+  CelesTrak** pulls live GP + SATCAT element sets (snapshot fallback for failed groups).
 - **Conjunctions** — screening parameters → events table → **Analyze CDM** refines the
   closest approach from epoch-aligned propagated states and renders the CCSDS-style
   KVN message.
 - **Passes** — station presets/custom coordinates, object picker, elevation mask and window →
   complete visibility windows (AOS/TCA/LOS UTC, max elevation, duration, azimuth) with a
   **Show** action that jumps the timeline to TCA on the globe.
+- **Live feeds** — on-demand hazards table (USGS / EONET / GDACS / NHC / WHO), verified
+  conflict zones with GDELT headlines, and local air traffic with nearest airports and FAA
+  NAS advisories; sections render progressively with per-source status chips.
 - **Threat** — range sliders and presets → gauge, alert and indicators.
 - **Entities** — observations JSON → resolved entity cards with confidence meters.
 - **CoT export** — form prefilled from the selected object's sub-satellite point.
@@ -149,9 +164,9 @@ tokens collapse to 1 ms under `prefers-reduced-motion`.
 
 `scripts/ui_smoke.mjs` (Node ≥ 22 + local Chrome, no npm dependencies) drives the
 console over the DevTools protocol: boot, screening + CDM, pass prediction +
-TCA-to-globe jump, threat presets, entities, CoT, API console, command palette, and a
-horizontal-overflow/clipping gate at
-320/390/768/1024/1440/1920 across all views:
+TCA-to-globe jump, live feeds (hazards, conflict zones, air traffic), catalog live refresh,
+threat presets, entities, CoT, API console, command palette, and a horizontal-overflow/clipping
+check at 320/390/768/1024/1440/1920 across all views (25 checks):
 
 ```bash
 node scripts/ui_smoke.mjs http://127.0.0.1:8000 --shots ./ui-shots
@@ -199,13 +214,14 @@ curl http://127.0.0.1:8000/health
 ```
 
 The image is multi-stage, installs only the `api` extra, runs as a non-root user (uid 10001),
-and declares a `HEALTHCHECK` against `/health`. No external network calls are made by the
-service.
+and declares a `HEALTHCHECK` against `/health`. Core endpoints make no external network
+calls; the optional `/v1/catalog/live` and `/v1/live/*` endpoints fetch public sources
+server-side only when called.
 
 ## Hosted deployment (Render free tier)
 
 On each `v*` tag `.github/workflows/publish.yml` builds a multi-arch (`linux/amd64`,
-`linux/arm64`) image and pushes it to `ghcr.io/aah20/apex-isr` (public; tags `0.5.0`, `0.5`,
+`linux/arm64`) image and pushes it to `ghcr.io/aah20/apex-isr` (public; tags `0.6.0`, `0.6`,
 `latest`). `render.yaml` is the Blueprint for a free Render web service (512 MB, spins down
 after 15 minutes idle, `healthCheckPath: /health`, region `frankfurt`).
 
@@ -327,8 +343,8 @@ The evolution dimension (`evaluation/evolve.py`) runs a 16-generation genetic se
 
 ## Test suite
 
-**642 tests** collected across 18 active files (plus `tests/_unimplemented/`, which is
-quarantined via `norecursedirs` and excluded from collection). Coverage is **91.6%** (line
+**684 tests** collected across 19 active files (plus `tests/_unimplemented/`, which is
+quarantined via `norecursedirs` and excluded from collection). Coverage is **91.61%** (line
 coverage over `src/`, measured with pytest-cov).
 
 | File | Tests |
@@ -348,14 +364,15 @@ coverage over `src/`, measured with pytest-cov).
 | `tests/test_vallado.py` | 17 |
 | `tests/test_cot.py` | 25 |
 | `tests/test_deploy_render.py` | 18 |
-| `tests/test_landing.py` | 21 |
+| `tests/test_landing.py` | 23 |
 | `tests/test_catalog_and_geo.py` | 11 |
 | `tests/test_passes.py` | 26 |
-| **Total** | **642** |
+| `tests/test_live_feeds.py` | 40 |
+| **Total** | **684** |
 
 ```bash
 pytest --cov=src --cov-report=term-missing --cov-fail-under=90
-ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py tests/test_deploy_render.py tests/test_landing.py tests/test_catalog_and_geo.py tests/test_passes.py evaluation benchmarks scripts
+ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py tests/test_deploy_render.py tests/test_landing.py tests/test_catalog_and_geo.py tests/test_passes.py tests/test_live_feeds.py evaluation benchmarks scripts
 ```
 
 CI runs on Python 3.10, 3.11 and 3.12: editable install with `.[api,dev]`, ruff on the service
@@ -366,7 +383,7 @@ layer and evaluation/benchmark code, advisory flake8, and pytest with a 90% cove
 
 ## Free data sources (competitor research)
 
-[`docs/FREE_DATA_SOURCES.md`](docs/FREE_DATA_SOURCES.md) maps the free APIs and public data sources behind ARGOS ATLAS, God's Eye View and OSIRIS — 104 sources with auth model, free limits, licence/commercial notes, competitor usage and a dated keyless reachability probe ([`docs/free-data-sources-probe.json`](docs/free-data-sources-probe.json): 44/47 endpoints HTTP 200 on 2026-12-19). Machine-readable catalog: [`docs/free-data-sources.json`](docs/free-data-sources.json); re-run the probe with `python scripts/probe_free_sources.py`.
+[`docs/FREE_DATA_SOURCES.md`](docs/FREE_DATA_SOURCES.md) maps the free APIs and public data sources behind ARGOS ATLAS, God's Eye View and OSIRIS — 104 sources with auth model, free limits, licence/commercial notes, competitor usage and a dated keyless reachability probe ([`docs/free-data-sources-probe.json`](docs/free-data-sources-probe.json): 44/47 endpoints HTTP 200 on 2026-12-19). Machine-readable catalog: [`docs/free-data-sources.json`](docs/free-data-sources.json); re-run the probe with `python scripts/probe_free_sources.py`. The four P0 rows are wired in v0.6.0 as `/v1/catalog/live`, `/v1/live/aviation`, `/v1/live/events` and `/v1/live/hazards` (keyless, server-side, per-source status with graceful degradation).
 
 ---
 

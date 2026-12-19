@@ -6,6 +6,7 @@ import { createGlobe } from './globe.js';
 const VIEWS = {
   overview: 'Overview',
   catalog: 'Catalog',
+  live: 'Live feeds',
   conjunctions: 'Conjunctions',
   passes: 'Passes',
   threat: 'Threat',
@@ -77,6 +78,11 @@ const state = {
   passes: null,
   passesBusy: false,
   passesToken: 0,
+  live: { hazards: null, events: null, aviation: null },
+  liveBusy: false,
+  liveLoaded: false,
+  liveToken: 0,
+  catalogRefreshBusy: false,
   events: [],
   kvn: '',
   posToken: 0,
@@ -228,9 +234,7 @@ function countRegimes(objects) {
   return counts;
 }
 
-async function loadCatalog() {
-  const catalog = await api('GET', '/v1/catalog');
-  if (!catalog || !Array.isArray(catalog.objects)) throw new Error('Catalog response is malformed');
+function applyCatalog(catalog) {
   state.catalog = catalog;
   state.byId = new Map(catalog.objects.map((obj) => [obj.id, obj]));
   state.refEpochMs = Date.parse(catalog.epoch_end_utc || catalog.fetched_utc) || Date.now();
@@ -257,6 +261,53 @@ async function loadCatalog() {
   q('prov-note').textContent = catalog.note || '';
 
   renderCatalog();
+}
+
+async function loadCatalog() {
+  const catalog = await api('GET', '/v1/catalog');
+  if (!catalog || !Array.isArray(catalog.objects)) throw new Error('Catalog response is malformed');
+  applyCatalog(catalog);
+}
+
+async function refreshCatalogLive() {
+  if (state.catalogRefreshBusy) return;
+  if (state.screenBusy) {
+    toast('Screening in progress; refresh the catalog again in a moment');
+    return;
+  }
+  state.catalogRefreshBusy = true;
+  const button = q('catalog-refresh');
+  button.disabled = true;
+  button.textContent = 'Refreshing…';
+  try {
+    const catalog = await api('GET', '/v1/catalog/live');
+    if (!catalog || !Array.isArray(catalog.objects)) throw new Error('Live catalog response is malformed');
+    applyCatalog(catalog);
+    state.screen = null;
+    state.events = [];
+    state.kvn = '';
+    state.passes = null;
+    q('events-rows').innerHTML = '';
+    q('events-table-wrap').hidden = true;
+    q('events-empty').hidden = false;
+    q('events-empty').textContent = 'Catalog refreshed — screening again…';
+    q('cdm-empty').hidden = false;
+    q('cdm-detail').hidden = true;
+    q('cdm-badge').textContent = 'no event selected';
+    q('cdm-badge').className = 'badge badge-muted';
+    refreshPositions();
+    runScreen();
+    const fallback = Array.isArray(catalog.fallback_ids) && catalog.fallback_ids.length
+      ? ` · ${catalog.fallback_ids.length} snapshot fallback`
+      : '';
+    toast(`Catalog refreshed from ${catalog.source} · ${catalog.objects.length} objects${fallback}`);
+  } catch (error) {
+    toast(`Live catalog refresh failed: ${error.message}`, true);
+  } finally {
+    state.catalogRefreshBusy = false;
+    button.disabled = false;
+    button.textContent = 'Refresh from CelesTrak';
+  }
 }
 
 function filteredObjects() {
@@ -797,6 +848,271 @@ function setupPasses() {
   });
 }
 
+/* ── Live feeds ──────────────────────────────────────────────────────── */
+
+function liveSourceBadges(targetId, sources) {
+  const node = q(targetId);
+  if (!node) return;
+  const list = Array.isArray(sources) ? sources : [];
+  node.innerHTML = list
+    .map((item) => {
+      const skipped = item.skipped === true;
+      const cls = skipped ? 'skip' : item.ok ? 'ok' : 'fail';
+      const label = `${item.id}${skipped ? ' · skipped' : item.ok ? '' : ' · error'}`;
+      const tip = item.error ? ` title="${escapeHtml(item.error)}"` : '';
+      return `<li class="${cls}"${tip}>${escapeHtml(label)}</li>`;
+    })
+    .join('');
+}
+
+function safeHttpUrl(value) {
+  const text = String(value || '');
+  return /^https?:\/\//i.test(text) ? text : '';
+}
+
+function hasCoords(item) {
+  return (
+    item &&
+    item.latitude !== null &&
+    item.latitude !== undefined &&
+    item.longitude !== null &&
+    item.longitude !== undefined &&
+    Number.isFinite(Number(item.latitude)) &&
+    Number.isFinite(Number(item.longitude))
+  );
+}
+
+function renderLive() {
+  renderHazards();
+  renderEvents();
+  renderAviation();
+  const stamps = ['hazards', 'events', 'aviation']
+    .map((key) => state.live[key] && state.live[key].fetched_utc)
+    .filter(Boolean)
+    .sort();
+  q('live-updated').textContent = stamps.length ? `updated ${formatUtcPart(stamps[stamps.length - 1])} UTC` : 'unavailable';
+  const hazards = state.live.hazards;
+  if (hazards && !hazards.error) {
+    const total =
+      (hazards.earthquakes || []).length +
+      (hazards.natural_events || []).length +
+      (hazards.disasters || []).length +
+      (hazards.tropical_cyclones || []).length +
+      (hazards.outbreaks || []).length;
+    q('count-live').textContent = String(total);
+  } else {
+    q('count-live').textContent = '–';
+  }
+}
+
+function renderHazards() {
+  const data = state.live.hazards;
+  if (!data) return;
+  const empty = q('hazards-empty');
+  const detail = q('hazards-detail');
+  if (data.error) {
+    q('hazards-summary').textContent = 'error';
+    empty.hidden = false;
+    detail.hidden = true;
+    empty.textContent = `Hazards unavailable: ${data.error}`;
+    return;
+  }
+  liveSourceBadges('hazards-sources', data.sources);
+  const all = [
+    ...(data.earthquakes || []),
+    ...(data.natural_events || []),
+    ...(data.disasters || []),
+    ...(data.tropical_cyclones || []),
+    ...(data.outbreaks || []),
+  ];
+  all.sort((a, b) => String(b.time_utc || '').localeCompare(String(a.time_utc || '')));
+  const shown = all.slice(0, 25);
+  q('hazards-summary').textContent = `${all.length} live item${all.length === 1 ? '' : 's'}`;
+  if (!shown.length) {
+    empty.hidden = false;
+    detail.hidden = true;
+    empty.textContent = 'No live hazards returned by the current sources.';
+    return;
+  }
+  empty.hidden = true;
+  detail.hidden = false;
+  q('hazard-rows').innerHTML = shown
+    .map((item) => {
+      const kind = String(item.kind || 'event').replaceAll('-', ' ');
+      const coords = hasCoords(item) ? `${fmt(item.latitude, 2)}°, ${fmt(item.longitude, 2)}°` : '—';
+      const when = item.time_utc ? `${formatUtcPart(item.time_utc)} UTC` : '—';
+      const severity = item.severity ? ` <span class="badge badge-muted">${escapeHtml(item.severity)}</span>` : '';
+      return (
+        `<tr>` +
+        `<td><span class="badge badge-muted">${escapeHtml(kind)}</span></td>` +
+        `<td class="wrap">${escapeHtml(item.title || '')}${severity}</td>` +
+        `<td class="num">${escapeHtml(coords)}</td>` +
+        `<td>${escapeHtml(when)}</td>` +
+        `<td>${escapeHtml(item.source || '')}</td>` +
+        `</tr>`
+      );
+    })
+    .join('');
+}
+
+function renderEvents() {
+  const data = state.live.events;
+  if (!data) return;
+  const empty = q('live-events-empty');
+  const detail = q('events-detail');
+  if (data.error) {
+    q('events-summary').textContent = 'error';
+    empty.hidden = false;
+    detail.hidden = true;
+    empty.textContent = `Events unavailable: ${data.error}`;
+    return;
+  }
+  const conflicts = data.conflicts || [];
+  const news = data.news || [];
+  empty.hidden = true;
+  detail.hidden = false;
+  q('events-summary').textContent = `${conflicts.length} conflict${conflicts.length === 1 ? '' : 's'} · ${news.length} headline${news.length === 1 ? '' : 's'}`;
+  q('conflict-count').textContent = String(conflicts.length);
+  q('headline-count').textContent = String(news.length);
+  liveSourceBadges('events-sources', data.sources);
+  q('conflict-list').innerHTML =
+    conflicts
+      .map(
+        (conflict) =>
+          `<li>${escapeHtml(conflict.name || 'Conflict')}${conflict.has_frontline ? '<span class="frontline">frontline</span>' : ''}</li>`
+      )
+      .join('') || '<li>No conflicts returned.</li>';
+  q('headline-list').innerHTML = news.length
+    ? news
+        .map((item) => {
+          const url = safeHttpUrl(item.url);
+          const title = url
+            ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.title || 'Untitled')}</a>`
+            : `<span>${escapeHtml(item.title || 'Untitled')}</span>`;
+          const meta = [item.domain, item.time_utc ? formatUtcPart(item.time_utc) : null].filter(Boolean).join(' · ');
+          return `<li>${title}<span class="headline-meta">${escapeHtml(meta)}</span></li>`;
+        })
+        .join('')
+    : '<li class="headline-empty">No headlines returned (rate limit or empty window).</li>';
+  const failed = (data.sources || []).filter((source) => !source.ok).map((source) => `${source.id}: ${source.error || 'error'}`);
+  const skipped = (data.sources || []).filter((source) => source.skipped).map((source) => source.id);
+  const notes = [];
+  if (failed.length) notes.push(`Source errors — ${failed.join('; ')}`);
+  if (skipped.length) notes.push(`${skipped.join(', ')} skipped (needs UCDP_ACCESS_TOKEN)`);
+  q('events-note').textContent = notes.join(' · ');
+  q('events-note').style.color = failed.length ? 'var(--warn)' : '';
+}
+
+function renderAviation() {
+  const data = state.live.aviation;
+  if (!data) return;
+  const empty = q('aviation-empty');
+  const detail = q('aviation-detail');
+  if (data.error) {
+    q('aviation-summary').textContent = 'error';
+    empty.hidden = false;
+    detail.hidden = true;
+    empty.textContent = `Aviation unavailable: ${data.error}`;
+    return;
+  }
+  const aircraft = data.aircraft || [];
+  const airports = data.airports || [];
+  const center = data.center || {};
+  const radius = data.radius_nm == null ? '' : `${Math.round(Number(data.radius_nm))} nm`;
+  q('aviation-summary').textContent = `${aircraft.length} aircraft · ${airports.length} airports`;
+  liveSourceBadges('aviation-sources', data.sources);
+  if (!aircraft.length) {
+    q('aviation-table-wrap').hidden = true;
+    q('aviation-none').hidden = false;
+    q('aviation-none').textContent = `No aircraft reported within ${radius} of ${fmt(center.latitude_deg, 2)}°, ${fmt(center.longitude_deg, 2)}°. ADS-B coverage varies by region.`;
+  } else {
+    q('aviation-none').hidden = true;
+    q('aviation-table-wrap').hidden = false;
+    q('aviation-rows').innerHTML = aircraft
+      .slice(0, 25)
+      .map((item) => {
+        const callsign = escapeHtml(item.callsign || item.hex || '—');
+        const military = item.military ? ' <span class="badge badge-warn">mil</span>' : '';
+        const emergency = item.emergency ? ` <span class="badge badge-danger">${escapeHtml(item.emergency)}</span>` : '';
+        const altitude = item.altitude_ft == null ? '—' : fmt(item.altitude_ft, 0);
+        const speed = item.ground_speed_kts == null ? '—' : fmt(item.ground_speed_kts, 0);
+        const track = item.track_deg == null ? '—' : `${fmt(item.track_deg, 0)}°`;
+        return (
+          `<tr>` +
+          `<td>${callsign}${military}${emergency}</td>` +
+          `<td>${escapeHtml(item.type || '—')}</td>` +
+          `<td class="num">${altitude}</td>` +
+          `<td class="num">${speed}</td>` +
+          `<td class="num">${track}</td>` +
+          `<td>${escapeHtml(item.squawk || '—')}</td>` +
+          `</tr>`
+        );
+      })
+      .join('');
+  }
+  q('aviation-airports').textContent = airports.length
+    ? `Nearest airports: ${airports
+        .slice(0, 6)
+        .map((airport) => `${airport.iata || airport.ident} ${airport.name} (${fmt(airport.distance_km, 1)} km)`)
+        .join(' · ')}`
+    : 'No airports found within the radius (OurAirports).';
+  const faa = data.fa_nas || {};
+  const advisories = faa.advisories || [];
+  q('aviation-faa').textContent = advisories.length
+    ? `US NAS (${faa.updated_utc || 'n/a'}): ${advisories.length} advisory${advisories.length === 1 ? '' : 'ies'} — ${advisories
+        .slice(0, 4)
+        .map((advisory) => `${advisory.subject || 'advisory'} (${advisory.category})`)
+        .join(', ')}`
+    : `US NAS: ${faa.updated_utc ? `no advisories reported (${faa.updated_utc})` : 'unavailable'}.`;
+  detail.hidden = false;
+  empty.hidden = true;
+}
+
+async function loadLiveFeeds() {
+  if (state.liveBusy) return;
+  state.liveBusy = true;
+  state.liveLoaded = true;
+  const token = ++state.liveToken;
+  const button = q('live-refresh');
+  button.disabled = true;
+  q('live-updated').textContent = 'loading…';
+  const preset = PASS_PRESETS[q('av-preset').value] || PASS_PRESETS.cairo;
+  const radiusInput = Number(q('av-radius').value);
+  const radius = Number.isFinite(radiusInput) ? Math.max(10, Math.min(250, radiusInput)) : 250;
+  q('av-radius').value = String(radius);
+  const paths = {
+    hazards: '/v1/live/hazards?limit=25',
+    events: '/v1/live/events?limit=15',
+    aviation: `/v1/live/aviation?lat=${preset.lat}&lon=${preset.lon}&radius_nm=${radius}`,
+  };
+  const tasks = Object.entries(paths).map(([key, path]) =>
+    api('GET', path)
+      .then((data) => ({ key, data }))
+      .catch((error) => ({ key, error: error.message || String(error) }))
+      .then((result) => {
+        if (token !== state.liveToken) return;
+        state.live[result.key] = result.error ? { error: result.error } : result.data;
+        renderLive();
+      })
+  );
+  try {
+    await Promise.all(tasks);
+  } finally {
+    if (token === state.liveToken) {
+      state.liveBusy = false;
+      button.disabled = false;
+    }
+  }
+}
+
+function setupLive() {
+  q('live-refresh').addEventListener('click', loadLiveFeeds);
+  q('aviation-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    loadLiveFeeds();
+  });
+}
+
 /* ── Threat assessment ───────────────────────────────────────────────── */
 
 const THREAT_OUTPUTS = [
@@ -1252,6 +1568,7 @@ function showView(name, { replaceHash = false } = {}) {
   if (name === 'api' && !state.openapiLoaded) loadOpenApi();
   if (name === 'conjunctions' && !state.screen && !state.screenBusy && state.catalog) runScreen();
   if (name === 'passes' && !state.passes && !state.passesBusy && state.catalog) predictPasses();
+  if (name === 'live' && !state.liveLoaded && !state.liveBusy) loadLiveFeeds();
 }
 
 function syncFromHash() {
@@ -1345,6 +1662,7 @@ function setupCatalog() {
     if (button.dataset.act === 'globe') locateObject(id);
     if (button.dataset.act === 'cot') prefillCotForObject(id);
   });
+  q('catalog-refresh').addEventListener('click', refreshCatalogLive);
 }
 
 function setupScreen() {
@@ -1469,6 +1787,7 @@ async function boot() {
   setupThreat();
   setupEntities();
   setupPasses();
+  setupLive();
   setupCot();
   setupApi();
   setupPalette();

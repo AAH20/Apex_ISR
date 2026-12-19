@@ -266,6 +266,35 @@ try {
   const passOffset = await evaluate("document.getElementById('time-offset-out').textContent");
   check('Show on globe jumps timeline to TCA', passOffset !== 'T+0 min' && passOffset.startsWith('T+'), passOffset);
 
+  await clickView('live');
+  await waitFor("document.querySelectorAll('#hazard-rows tr').length >= 1", 'live hazards', 45000);
+  check(
+    'live hazards load (USGS / EONET / GDACS / WHO)',
+    await evaluate("document.getElementById('hazards-summary').textContent.includes('live item')"),
+    await evaluate("document.getElementById('hazards-summary').textContent")
+  );
+  await waitFor(
+    "!document.getElementById('events-detail').hidden && document.getElementById('live-events-empty').hidden",
+    'live events',
+    45000
+  );
+  check(
+    'live conflict zones load (GeoConfirmed)',
+    await evaluate("document.querySelectorAll('#conflict-list li').length >= 1"),
+    await evaluate("document.querySelectorAll('#conflict-list li').length + ' conflicts'")
+  );
+  await waitFor(
+    "!document.getElementById('aviation-detail').hidden && document.getElementById('aviation-summary').textContent.includes('aircraft')",
+    'live aviation',
+    60000
+  );
+  check(
+    'live air traffic + nearby airports load (adsb.lol / OurAirports)',
+    await evaluate("document.querySelectorAll('#aviation-rows tr').length >= 1 && document.getElementById('aviation-airports').textContent.includes('Nearest airports')"),
+    await evaluate("document.getElementById('aviation-summary').textContent")
+  );
+  await shot('04b-live-1440');
+
   await clickView('entities');
   await evaluate("document.getElementById('entities-form').requestSubmit(); true");
   await waitFor("document.querySelectorAll('#entities-cards .entity-card').length >= 2", 'entities');
@@ -299,8 +328,17 @@ try {
   await waitFor("!document.getElementById('view-overview').hidden && document.getElementById('inspector-detail').innerText.includes('HST')", 'palette run');
   check('palette Enter selects object + switches view', true);
 
+  await clickView('catalog');
+  await evaluate("document.getElementById('catalog-refresh').click(); true");
+  await waitFor("document.getElementById('prov-source').textContent.includes('CelesTrak GP (live)')", 'live catalog refresh', 60000);
+  check(
+    'catalog live refresh (CelesTrak GP + SATCAT)',
+    await evaluate("document.querySelectorAll('#catalog-rows tr').length === 16"),
+    await evaluate("document.getElementById('prov-source').textContent")
+  );
+
   const widths = [320, 390, 768, 1024, 1440, 1920];
-  const views = ['overview', 'catalog', 'conjunctions', 'passes', 'threat', 'entities', 'cot', 'api'];
+  const views = ['overview', 'catalog', 'conjunctions', 'passes', 'live', 'threat', 'entities', 'cot', 'api'];
   const layoutIssues = [];
   for (const width of widths) {
     await setViewport(width, 900);

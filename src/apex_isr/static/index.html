@@ -60,6 +60,11 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"></path><circle cx="3.6" cy="6" r="1.2" fill="currentColor" stroke="none"></circle><circle cx="3.6" cy="12" r="1.2" fill="currentColor" stroke="none"></circle><circle cx="3.6" cy="18" r="1.2" fill="currentColor" stroke="none"></circle></svg>
           <span>Catalog</span>
         </button>
+        <button class="nav-btn" type="button" data-view="live">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12a8 8 0 0 1 16 0"></path><path d="M7.5 12a4.5 4.5 0 0 1 9 0"></path><circle cx="12" cy="17" r="1.4" fill="currentColor" stroke="none"></circle><path d="M3 20h18"></path></svg>
+          <span>Live feeds</span>
+          <span class="nav-count" id="count-live" aria-hidden="true">–</span>
+        </button>
       </div>
 
       <div class="nav-group">
@@ -215,7 +220,10 @@
         <div>
           <p class="eyebrow">Elements</p>
           <h1 id="h-catalog">Catalog</h1>
-          <p class="lede">Bundled CelesTrak snapshot. Every row is a real two-line element set; altitude is computed for the selected time offset.</p>
+          <p class="lede">Bundled CelesTrak snapshot. Every row is a real two-line element set; altitude is computed for the selected time offset. Refresh from CelesTrak pulls live GP + SATCAT data on demand.</p>
+        </div>
+        <div class="view-actions">
+          <button class="btn btn-sm" type="button" id="catalog-refresh">Refresh from CelesTrak</button>
         </div>
       </header>
 
@@ -641,6 +649,122 @@
             <pre class="code" id="cot-code" tabindex="0" hidden></pre>
           </div>
         </section>
+      </div>
+    </section>
+
+    <!-- ── Live feeds ─────────────────────────────────────────────────── -->
+    <section class="view" id="view-live" data-view="live" hidden aria-labelledby="h-live">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">On-demand feeds</p>
+          <h1 id="h-live">Live feeds</h1>
+          <p class="lede">Fetched on demand from public APIs: hazards, conflict zones with headlines, and local air traffic with nearby airports. Core orbital calculations remain offline.</p>
+        </div>
+        <div class="view-actions">
+          <button class="btn btn-sm" type="button" id="live-refresh">Refresh feeds</button>
+          <span class="panel-sub" id="live-updated" role="status">not loaded</span>
+        </div>
+      </header>
+
+      <div class="live-grid">
+        <section class="panel" aria-labelledby="hazards-title">
+          <header class="panel-head">
+            <h2 class="panel-title" id="hazards-title">Hazards</h2>
+            <span class="panel-sub" id="hazards-summary">–</span>
+          </header>
+          <div class="panel-body">
+            <p class="empty" id="hazards-empty">Open this view to load live hazards.</p>
+            <div id="hazards-detail" hidden>
+              <ul class="live-sources" id="hazards-sources" aria-label="Hazard sources"></ul>
+              <div class="table-wrap">
+                <table class="data">
+                  <caption class="sr-only">Live hazards from USGS, NASA EONET, GDACS, NOAA NHC and WHO</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Type</th>
+                      <th scope="col">Event</th>
+                      <th scope="col">Coordinates</th>
+                      <th scope="col">Time (UTC)</th>
+                      <th scope="col">Source</th>
+                    </tr>
+                  </thead>
+                  <tbody id="hazard-rows"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div class="live-stack">
+          <section class="panel" aria-labelledby="live-events-title">
+            <header class="panel-head">
+              <h2 class="panel-title" id="live-events-title">Conflict &amp; headlines</h2>
+              <span class="panel-sub" id="events-summary">–</span>
+            </header>
+            <div class="panel-body">
+              <p class="empty" id="live-events-empty">Open this view to load live conflict zones and headlines.</p>
+              <div id="events-detail" hidden>
+                <ul class="live-sources" id="events-sources" aria-label="Event sources"></ul>
+                <h3 class="live-subtitle">Verified conflict zones <span id="conflict-count"></span></h3>
+                <ul class="conflict-list" id="conflict-list"></ul>
+                <h3 class="live-subtitle">Latest headlines <span id="headline-count"></span></h3>
+                <ul class="headline-list" id="headline-list"></ul>
+                <p class="hint" id="events-note"></p>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel" aria-labelledby="aviation-title">
+            <header class="panel-head">
+              <h2 class="panel-title" id="aviation-title">Air traffic</h2>
+              <span class="panel-sub" id="aviation-summary">–</span>
+            </header>
+            <div class="panel-body">
+              <form id="aviation-form" class="live-form" novalidate>
+                <div class="field">
+                  <label for="av-preset">Center</label>
+                  <select class="input" id="av-preset">
+                    <option value="cairo">Cairo</option>
+                    <option value="alexandria">Alexandria</option>
+                    <option value="riyadh">Riyadh</option>
+                    <option value="dubai">Dubai</option>
+                    <option value="london">London</option>
+                    <option value="newyork">New York</option>
+                    <option value="singapore">Singapore</option>
+                  </select>
+                </div>
+                <div class="field field-sm">
+                  <label for="av-radius">Radius (nm)</label>
+                  <input class="input" id="av-radius" type="number" min="10" max="250" step="10" value="250" inputmode="numeric">
+                </div>
+                <button class="btn btn-sm" type="submit">Load traffic</button>
+              </form>
+              <p class="empty" id="aviation-empty">Open this view to load nearby air traffic.</p>
+              <div id="aviation-detail" hidden>
+                <ul class="live-sources" id="aviation-sources" aria-label="Aviation sources"></ul>
+                <div class="table-wrap" id="aviation-table-wrap" hidden>
+                  <table class="data">
+                    <caption class="sr-only">Live ADS-B aircraft near the selected point</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Callsign</th>
+                        <th scope="col">Type</th>
+                        <th scope="col" class="num">Alt (ft)</th>
+                        <th scope="col" class="num">GS (kt)</th>
+                        <th scope="col" class="num">Track</th>
+                        <th scope="col">Squawk</th>
+                      </tr>
+                    </thead>
+                    <tbody id="aviation-rows"></tbody>
+                  </table>
+                </div>
+                <p class="empty" id="aviation-none" hidden></p>
+                <p class="hint" id="aviation-airports"></p>
+                <p class="hint" id="aviation-faa"></p>
+              </div>
+            </div>
+          </section>
+        </div>
       </div>
     </section>
 

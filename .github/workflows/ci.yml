@@ -28,7 +28,7 @@ jobs:
 
       - name: Lint with ruff (service layer)
         run: |
-          ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py tests/test_deploy_render.py tests/test_landing.py tests/test_catalog_and_geo.py tests/test_passes.py evaluation benchmarks scripts
+          ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py tests/test_deploy_render.py tests/test_landing.py tests/test_catalog_and_geo.py tests/test_passes.py tests/test_live_feeds.py evaluation benchmarks scripts
 
       - name: Lint with flake8
         run: |

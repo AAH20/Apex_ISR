@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -20,6 +20,7 @@ from fusion.sgp4 import SGP4Error
 
 from . import __version__, service
 from .landing import render_index
+from .live import LiveFeedError
 from .schemas import (
     ConjunctionIn,
     CoTIn,
@@ -54,6 +55,16 @@ def _run(function: Any, *args: Any, **kwargs: Any) -> dict[str, Any]:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+def _live_call(function: Any, *args: Any, **kwargs: Any) -> dict[str, Any]:
+    """Call a live-feed service function, mapping validation to 422 and outages to 502."""
+    try:
+        return function(*args, **kwargs)
+    except LiveFeedError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except _VALIDATION_ERRORS as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def index() -> str:
     """Single-page console (orbital picture, catalog, conjunctions, threat, entities, CoT, API)."""
@@ -76,6 +87,34 @@ def info() -> dict[str, Any]:
 def catalog() -> dict[str, Any]:
     """Bundled demo TLE catalog (CelesTrak snapshot shipped with the package)."""
     return service.get_catalog()
+
+
+@app.get("/v1/catalog/live")
+def catalog_live() -> dict[str, Any]:
+    """Refresh the catalog objects from live CelesTrak GP groups + SATCAT metadata."""
+    return _live_call(service.live_catalog)
+
+
+@app.get("/v1/live/hazards")
+def live_hazards(limit: int = Query(25, ge=1, le=100)) -> dict[str, Any]:
+    """Live hazards: USGS earthquakes, NASA EONET, GDACS, NOAA NHC, WHO outbreaks."""
+    return _live_call(service.live_hazards, limit)
+
+
+@app.get("/v1/live/events")
+def live_events(limit: int = Query(20, ge=1, le=50)) -> dict[str, Any]:
+    """Live events: GeoConfirmed conflicts, GDELT headlines, optional UCDP (token)."""
+    return _live_call(service.live_events, limit)
+
+
+@app.get("/v1/live/aviation")
+def live_aviation(
+    lat: float = Query(30.0444, ge=-90.0, le=90.0),
+    lon: float = Query(31.2357, ge=-180.0, le=180.0),
+    radius_nm: float = Query(250.0, gt=0.0, le=250.0),
+) -> dict[str, Any]:
+    """Live ADS-B aircraft (adsb.lol), nearby airports (OurAirports) and FAA NAS status."""
+    return _live_call(service.live_aviation, lat, lon, radius_nm)
 
 
 @app.post("/v1/tle/parse")
