@@ -17,6 +17,7 @@ from typing import Any
 
 import numpy as np
 
+from fusion.access import Observer, predict_passes
 from fusion.conjunction import (
     OrbitalState,
     analyze_conjunction,
@@ -47,6 +48,7 @@ __all__ = [
     "get_catalog",
     "get_info",
     "parse_tle",
+    "passes",
     "propagate",
     "resolve_entities",
     "screen_tles",
@@ -93,6 +95,7 @@ def get_info() -> dict[str, Any]:
                 "conjunction",
                 "orbital_graph",
                 "track",
+                "access",
             ],
             "isr": [
                 "collection",
@@ -106,6 +109,7 @@ def get_info() -> dict[str, Any]:
         "capabilities": [
             "TLE parsing and checksum validation (two-line and three-line sets)",
             "SGP4/SDP4 orbital propagation with TEME/ECI/ECEF/geodetic transforms",
+            "Ground-station look angles and pass-window prediction above an elevation mask",
             "Conjunction analysis: closest approach, 1D/2D collision probability, CDM",
             "CCSDS 508.0-style CDM KVN rendering with optional epoch timestamps",
             "Cursor-on-Target (CoT) XML event encoding (CoT v2.0, TAK consumers)",
@@ -194,6 +198,99 @@ def propagate(
         "satellite_number": tle.satellite_number,
         "frame": "TEME",
         "states": states,
+    }
+
+
+def _jd_to_datetime(jd: float) -> datetime:
+    """Convert a Julian date to an aware UTC datetime."""
+    return datetime.fromtimestamp((jd - 2440587.5) * 86400.0, tz=timezone.utc)
+
+
+def _iso_utc(moment: datetime) -> str:
+    """Format an aware datetime as ISO-8601 UTC with a trailing ``Z``."""
+    return moment.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _parse_utc_instant(value: str) -> datetime:
+    """Parse an ISO-8601 instant, assuming UTC when no offset is present."""
+    text = value.strip()
+    if not text:
+        raise ValueError("start_utc must be an ISO-8601 timestamp")
+    try:
+        parsed = datetime.fromisoformat(text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text)
+    except ValueError as exc:
+        raise ValueError(f"start_utc must be an ISO-8601 timestamp (got {value!r})") from exc
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def passes(
+    line1: str,
+    line2: str,
+    observer: dict[str, Any],
+    start_utc: str | None = None,
+    window_minutes: float = 1440.0,
+    min_elevation_deg: float = 10.0,
+    step_seconds: float = 30.0,
+) -> dict[str, Any]:
+    """Predict visibility windows of one object over a ground station.
+
+    Returns complete passes (rise and set both inside the window) with UTC
+    timestamps, maximum elevation, azimuths and slant range at closest approach.
+    """
+    tle = TLEParser.parse(line1, line2)
+    propagator = SGP4Propagator(tle)
+    try:
+        station = Observer(
+            latitude_deg=float(observer["latitude_deg"]),
+            longitude_deg=float(observer["longitude_deg"]),
+            altitude_km=float(observer.get("altitude_km", 0.0)),
+        )
+    except (KeyError, TypeError) as exc:
+        raise ValueError("observer requires latitude_deg and longitude_deg") from exc
+
+    epoch = _jd_to_datetime(propagator.epoch_julian_date)
+    start = epoch if start_utc is None else _parse_utc_instant(start_utc)
+    start_tsince = (start - epoch).total_seconds() / 60.0
+    windows = predict_passes(
+        propagator,
+        station,
+        start_tsince=start_tsince,
+        window_minutes=float(window_minutes),
+        min_elevation_deg=float(min_elevation_deg),
+        step_seconds=float(step_seconds),
+    )
+
+    entries: list[dict[str, Any]] = []
+    for window in windows:
+        entries.append(
+            {
+                "aos_utc": _iso_utc(epoch + timedelta(minutes=window.aos_tsince)),
+                "tca_utc": _iso_utc(epoch + timedelta(minutes=window.tca_tsince)),
+                "los_utc": _iso_utc(epoch + timedelta(minutes=window.los_tsince)),
+                "duration_seconds": round(window.duration_seconds, 3),
+                "max_elevation_deg": round(window.max_elevation_deg, 3),
+                "aos_azimuth_deg": round(window.aos_azimuth_deg, 2),
+                "tca_azimuth_deg": round(window.tca_azimuth_deg, 2),
+                "los_azimuth_deg": round(window.los_azimuth_deg, 2),
+                "tca_range_km": round(window.tca_range_km, 2),
+            }
+        )
+    return {
+        "satellite_number": tle.satellite_number,
+        "observer": {
+            "latitude_deg": station.latitude_deg,
+            "longitude_deg": station.longitude_deg,
+            "altitude_km": station.altitude_km,
+        },
+        "start_utc": _iso_utc(start),
+        "window_minutes": float(window_minutes),
+        "min_elevation_deg": float(min_elevation_deg),
+        "step_seconds": float(step_seconds),
+        "count": len(entries),
+        "next_pass_utc": entries[0]["aos_utc"] if entries else None,
+        "passes": entries,
     }
 
 

@@ -711,6 +711,11 @@ class SGP4Propagator:
         pos, _ = self.propagate(tsince)
         return pos
 
+    @property
+    def epoch_julian_date(self) -> float:
+        """Julian date (UTC) of the element-set epoch from the reference propagator."""
+        return float(self._satrec.jdsatepoch) + float(getattr(self._satrec, "jdsatepochF", 0.0))
+
     def geodetic(self, tsince: float) -> Tuple[float, float, float]:
         """Return the sub-satellite point at ``tsince``.
 
@@ -725,8 +730,7 @@ class SGP4Propagator:
             Tuple of (latitude_deg, longitude_deg, altitude_km)
         """
         position, _velocity = self.propagate(tsince)
-        jd = float(self._satrec.jdsatepoch) + float(getattr(self._satrec, "jdsatepochF", 0.0))
-        return CoordinateTransform.teme_to_geodetic(position, float(tsince), jd)
+        return CoordinateTransform.teme_to_geodetic(position, float(tsince), self.epoch_julian_date)
 
     def get_velocity(self, tsince: float) -> np.ndarray:
         """Get velocity at given time.

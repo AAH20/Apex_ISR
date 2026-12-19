@@ -241,6 +241,31 @@ try {
   check('threat preset "loiter" produces LOW/MEDIUM', ['LOW', 'MEDIUM'].includes(loiter), loiter);
   await shot('04-threat-1440');
 
+  await clickView('passes');
+  await waitFor("document.querySelectorAll('#pass-rows tr').length >= 1", 'pass windows', 30000);
+  check(
+    'passes view auto-predicts for Cairo',
+    await evaluate("document.getElementById('pass-summary').textContent.includes('pass')"),
+    await evaluate("document.getElementById('pass-summary').textContent")
+  );
+  const passStation = await evaluate("document.getElementById('pass-kv').innerText.replace(/\\s+/g, ' ')");
+  check('pass station + window readback', passStation.includes('Cairo') && passStation.includes('24.0 h'), passStation.slice(0, 90));
+  await shot('04-passes-1440');
+  await evaluate(
+    "(() => { const s = document.getElementById('pass-preset'); s.value = 'riyadh'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()"
+  );
+  check(
+    'preset fills station coordinates',
+    (await evaluate("document.getElementById('pass-lat').value + ',' + document.getElementById('pass-lon').value")) === '24.7136,46.6753'
+  );
+  await evaluate("document.querySelector('#pass-rows button[data-pass-tca]').click(); true");
+  await waitFor(
+    "!document.getElementById('view-overview').hidden && document.getElementById('inspector-detail').innerText.includes('ISS (ZARYA)') && document.getElementById('time-offset').value !== '0'",
+    'pass to globe'
+  );
+  const passOffset = await evaluate("document.getElementById('time-offset-out').textContent");
+  check('Show on globe jumps timeline to TCA', passOffset !== 'T+0 min' && passOffset.startsWith('T+'), passOffset);
+
   await clickView('entities');
   await evaluate("document.getElementById('entities-form').requestSubmit(); true");
   await waitFor("document.querySelectorAll('#entities-cards .entity-card').length >= 2", 'entities');
@@ -275,7 +300,7 @@ try {
   check('palette Enter selects object + switches view', true);
 
   const widths = [320, 390, 768, 1024, 1440, 1920];
-  const views = ['overview', 'catalog', 'conjunctions', 'threat', 'entities', 'cot', 'api'];
+  const views = ['overview', 'catalog', 'conjunctions', 'passes', 'threat', 'entities', 'cot', 'api'];
   const layoutIssues = [];
   for (const width of widths) {
     await setViewport(width, 900);
@@ -297,6 +322,9 @@ try {
   await evaluate("document.querySelector('.nav-btn[data-view=\"overview\"]').click(); true");
   await sleep(250);
   await shot('09-overview-390');
+  await evaluate("document.querySelector('.nav-btn[data-view=\"passes\"]').click(); true");
+  await sleep(250);
+  await shot('10-passes-390');
   await setViewport(1440, 1080);
 
   check('no JS exceptions/console errors', errors.length === 0, errors.slice(0, 5).join(' || '));

@@ -23,6 +23,7 @@ from .landing import render_index
 from .schemas import (
     ConjunctionIn,
     CoTIn,
+    PassesIn,
     PropagateIn,
     ResolveIn,
     ScreenIn,
@@ -87,6 +88,21 @@ def parse_tle(payload: TLEIn) -> dict[str, Any]:
 def propagate(payload: PropagateIn) -> dict[str, Any]:
     """Propagate a TLE with SGP4/SDP4."""
     return _run(service.propagate, payload.line1, payload.line2, payload.tsince_minutes, geodetic=payload.geodetic)
+
+
+@app.post("/v1/passes")
+def passes_endpoint(payload: PassesIn) -> dict[str, Any]:
+    """Predict visibility windows of a satellite over a ground station."""
+    return _run(
+        service.passes,
+        payload.line1,
+        payload.line2,
+        payload.observer.model_dump(),
+        payload.start_utc,
+        payload.window_minutes,
+        payload.min_elevation_deg,
+        payload.step_seconds,
+    )
 
 
 @app.post("/v1/conjunction")

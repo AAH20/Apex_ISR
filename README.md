@@ -4,7 +4,7 @@ Open sensor-fusion and orbital-analysis toolkit: TLE parsing, SGP4/SDP4 propagat
 conjunction analysis, Kalman filtering, track management, cross-INT entity resolution
 and threat assessment — usable as a Python library, an HTTP API, a CLI and an MCP server.
 
-**616 tests** · **Python 3.10–3.12** · **numpy + sgp4 + FastAPI** · **AGPL-3.0**
+**642 tests** · **Python 3.10–3.12** · **numpy + sgp4 + FastAPI** · **AGPL-3.0**
 
 ---
 
@@ -30,6 +30,7 @@ and threat assessment — usable as a Python library, an HTTP API, a CLI and an 
 | Package | Module | Contents |
 |---|---|---|
 | `fusion` | `sgp4.py` | SGP4/SDP4 propagator, TLE parser, TEME/ECI/ECEF/geodetic transforms, Julian-date helpers |
+| `fusion` | `access.py` | Ground-station look angles (azimuth, elevation, slant range) and pass-window prediction above an elevation mask |
 | `fusion` | `tle_parser.py` | Two-line and three-line TLE parsing, checksum validation, file loading |
 | `fusion` | `conjunction.py` | Closest approach, 1D/2D collision probability, conjunction analysis, CDM generation, CCSDS-style text and CCSDS 508.0-style KVN |
 | `fusion` | `orbital_graph.py` | Orbital proximity graph, clustering and orbital similarity |
@@ -90,12 +91,13 @@ Interactive OpenAPI docs at `http://127.0.0.1:8000/docs`. `GET /` serves the con
 
 | Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/` | Console UI (orbital globe, catalog, screening, threat, entities, CoT, API console) |
+| `GET` | `/` | Console UI (orbital globe, catalog, screening, passes, threat, entities, CoT, API console) |
 | `GET` | `/health` | Liveness probe |
 | `GET` | `/v1/info` | Version, capabilities, explicit not-implemented list |
 | `GET` | `/v1/catalog` | Bundled CelesTrak demo catalog (16 real element sets, provenance metadata) |
 | `POST` | `/v1/tle/parse` | Parse a TLE pair into orbital elements |
 | `POST` | `/v1/propagate` | SGP4/SDP4 propagation at requested times (minutes since epoch); `geodetic: true` adds sub-satellite `latitude_deg`, `longitude_deg`, `altitude_km` |
+| `POST` | `/v1/passes` | Ground-station pass prediction for one TLE: look angles, AOS/TCA/LOS (UTC), max elevation; complete passes only |
 | `POST` | `/v1/conjunction` | Conjunction analysis for two ECI state vectors (m, m/s); returns CDM dict, CCSDS-style text and `cdm_kvn` |
 | `POST` | `/v1/screen` | Pairwise screening of a TLE catalog over a time window; every object is propagated to the latest element epoch (returned as `reference_epoch_utc`) before comparison |
 | `POST` | `/v1/threat/assess` | Threat score, intent, behavior pattern and alert for a track |
@@ -132,6 +134,9 @@ modules + Canvas 2D, no framework, no CDN, no external requests):
 - **Conjunctions** — screening parameters → events table → **Analyze CDM** refines the
   closest approach from epoch-aligned propagated states and renders the CCSDS-style
   KVN message.
+- **Passes** — station presets/custom coordinates, object picker, elevation mask and window →
+  complete visibility windows (AOS/TCA/LOS UTC, max elevation, duration, azimuth) with a
+  **Show** action that jumps the timeline to TCA on the globe.
 - **Threat** — range sliders and presets → gauge, alert and indicators.
 - **Entities** — observations JSON → resolved entity cards with confidence meters.
 - **CoT export** — form prefilled from the selected object's sub-satellite point.
@@ -143,8 +148,9 @@ resets); skip link, focus rings, semantic landmarks and ARIA labels throughout; 
 tokens collapse to 1 ms under `prefers-reduced-motion`.
 
 `scripts/ui_smoke.mjs` (Node ≥ 22 + local Chrome, no npm dependencies) drives the
-console over the DevTools protocol: boot, screening + CDM, threat presets, entities,
-CoT, API console, command palette, and a horizontal-overflow/clipping gate at
+console over the DevTools protocol: boot, screening + CDM, pass prediction +
+TCA-to-globe jump, threat presets, entities, CoT, API console, command palette, and a
+horizontal-overflow/clipping gate at
 320/390/768/1024/1440/1920 across all views:
 
 ```bash
@@ -199,7 +205,7 @@ service.
 ## Hosted deployment (Render free tier)
 
 On each `v*` tag `.github/workflows/publish.yml` builds a multi-arch (`linux/amd64`,
-`linux/arm64`) image and pushes it to `ghcr.io/aah20/apex-isr` (public; tags `0.4.0`, `0.4`,
+`linux/arm64`) image and pushes it to `ghcr.io/aah20/apex-isr` (public; tags `0.5.0`, `0.5`,
 `latest`). `render.yaml` is the Blueprint for a free Render web service (512 MB, spins down
 after 15 minutes idle, `healthCheckPath: /health`, region `frankfurt`).
 
@@ -321,7 +327,7 @@ The evolution dimension (`evaluation/evolve.py`) runs a 16-generation genetic se
 
 ## Test suite
 
-**616 tests** collected across 17 active files (plus `tests/_unimplemented/`, which is
+**642 tests** collected across 18 active files (plus `tests/_unimplemented/`, which is
 quarantined via `norecursedirs` and excluded from collection). Coverage is **91.6%** (line
 coverage over `src/`, measured with pytest-cov).
 
@@ -344,11 +350,12 @@ coverage over `src/`, measured with pytest-cov).
 | `tests/test_deploy_render.py` | 18 |
 | `tests/test_landing.py` | 21 |
 | `tests/test_catalog_and_geo.py` | 11 |
-| **Total** | **616** |
+| `tests/test_passes.py` | 26 |
+| **Total** | **642** |
 
 ```bash
 pytest --cov=src --cov-report=term-missing --cov-fail-under=90
-ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py tests/test_deploy_render.py tests/test_landing.py tests/test_catalog_and_geo.py evaluation benchmarks scripts
+ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py tests/test_deploy_render.py tests/test_landing.py tests/test_catalog_and_geo.py tests/test_passes.py evaluation benchmarks scripts
 ```
 
 CI runs on Python 3.10, 3.11 and 3.12: editable install with `.[api,dev]`, ruff on the service

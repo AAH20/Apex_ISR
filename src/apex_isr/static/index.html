@@ -69,6 +69,11 @@
           <span>Conjunctions</span>
           <span class="nav-count" id="count-events" aria-hidden="true">–</span>
         </button>
+        <button class="nav-btn" type="button" data-view="passes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 20h18"></path><path d="M5 18a7 7 0 0 1 14 0"></path><circle cx="12" cy="9" r="2.6"></circle></svg>
+          <span>Passes</span>
+          <span class="nav-count" id="count-passes" aria-hidden="true">–</span>
+        </button>
         <button class="nav-btn" type="button" data-view="threat">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3 22 20H2L12 3Z"></path><path d="M12 10v4.5"></path><circle cx="12" cy="17.2" r="0.9" fill="currentColor" stroke="none"></circle></svg>
           <span>Threat</span>
@@ -168,7 +173,7 @@
             </div>
             <div class="range-row">
               <label for="time-offset">Time offset</label>
-              <input type="range" id="time-offset" min="-720" max="720" step="15" value="0">
+              <input type="range" id="time-offset" min="-1440" max="1440" step="15" value="0">
               <output id="time-offset-out" for="time-offset">T+0 min</output>
             </div>
           </div>
@@ -333,6 +338,106 @@
               <dl class="kv" id="cdm-kv"></dl>
               <div class="output-label cdm-code-label"><h3>CDM KVN</h3><button class="btn btn-sm" type="button" id="btn-copy-kvn">Copy KVN</button></div>
               <pre class="code" id="cdm-code" tabindex="0"></pre>
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ── Passes ─────────────────────────────────────────────────────── -->
+    <section class="view" id="view-passes" data-view="passes" hidden aria-labelledby="h-passes">
+      <header class="view-head">
+        <div>
+          <p class="eyebrow">Ground access</p>
+          <h1 id="h-passes">Passes</h1>
+          <p class="lede">Predict visibility windows for a catalog object over a ground station. Geometry comes from the same SGP4 propagator as the globe; all times UTC.</p>
+        </div>
+      </header>
+
+      <div class="passes-grid">
+        <section class="panel" aria-labelledby="pass-form-title">
+          <header class="panel-head">
+            <h2 class="panel-title" id="pass-form-title">Ground station</h2>
+            <span class="panel-sub" id="pass-picture-time">from T+0</span>
+          </header>
+          <div class="panel-body">
+            <form id="pass-form" novalidate>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="pass-object">Object</label>
+                  <select class="input" id="pass-object"></select>
+                </div>
+                <div class="field">
+                  <label for="pass-preset">Station preset</label>
+                  <select class="input" id="pass-preset">
+                    <option value="cairo">Cairo · 30.04°N 31.24°E</option>
+                    <option value="alexandria">Alexandria · 31.20°N 29.92°E</option>
+                    <option value="suez">Suez · 29.97°N 32.55°E</option>
+                    <option value="riyadh">Riyadh · 24.71°N 46.68°E</option>
+                    <option value="dubai">Dubai · 25.20°N 55.27°E</option>
+                    <option value="london">London · 51.51°N 0.13°W</option>
+                    <option value="singapore">Singapore · 1.35°N 103.82°E</option>
+                    <option value="newyork">New York · 40.71°N 74.01°W</option>
+                    <option value="custom">Custom coordinates</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="pass-lat">Latitude (°)</label>
+                  <input class="input" id="pass-lat" type="number" min="-90" max="90" step="0.0001" value="30.0444" inputmode="decimal" required>
+                </div>
+                <div class="field">
+                  <label for="pass-lon">Longitude (°)</label>
+                  <input class="input" id="pass-lon" type="number" min="-180" max="180" step="0.0001" value="31.2357" inputmode="decimal" required>
+                </div>
+                <div class="field">
+                  <label for="pass-minelev">Min elevation (°)</label>
+                  <input class="input" id="pass-minelev" type="number" min="0" max="90" step="1" value="10" inputmode="numeric" required>
+                </div>
+                <div class="field">
+                  <label for="pass-window">Window</label>
+                  <select class="input" id="pass-window">
+                    <option value="360">6 hours</option>
+                    <option value="720">12 hours</option>
+                    <option value="1440" selected>24 hours</option>
+                    <option value="2880">48 hours</option>
+                  </select>
+                </div>
+              </div>
+              <div class="row mt">
+                <button class="btn btn-primary" type="submit" id="pass-submit">Predict passes</button>
+                <span class="hint">Complete passes only (rise and set both inside the window).</span>
+              </div>
+            </form>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="pass-result-title">
+          <header class="panel-head">
+            <h2 class="panel-title" id="pass-result-title">Visibility windows</h2>
+            <span class="panel-sub" id="pass-summary" role="status">–</span>
+          </header>
+          <div class="panel-body">
+            <p class="empty" id="pass-empty">Choose an object and a ground station, then predict passes above the elevation mask.</p>
+            <div id="pass-detail" hidden>
+              <dl class="kv" id="pass-kv"></dl>
+              <p class="empty" id="pass-none" hidden></p>
+              <div class="table-wrap" id="pass-table-wrap" hidden>
+                <table class="data">
+                  <caption class="sr-only">Pass windows (UTC)</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">AOS (UTC)</th>
+                      <th scope="col">TCA (UTC)</th>
+                      <th scope="col">LOS (UTC)</th>
+                      <th scope="col" class="num">Max el</th>
+                      <th scope="col" class="num">Duration</th>
+                      <th scope="col" class="num" title="Azimuth at AOS to azimuth at LOS">Azimuth</th>
+                      <th scope="col" class="num">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="pass-rows"></tbody>
+                </table>
+              </div>
             </div>
           </div>
         </section>

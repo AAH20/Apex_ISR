@@ -1,6 +1,6 @@
 {
-  "generated_at": "2026-12-19T09:28:25Z",
-  "version": "0.4.0",
+  "generated_at": "2026-12-19T10:04:50Z",
+  "version": "0.5.0",
   "environment": {
     "python": "3.12.10",
     "platform": "macOS-27.0.1-arm64-arm-64bit",
@@ -13,65 +13,65 @@
     {
       "kind": "throughput",
       "operations": 2000,
-      "median_seconds": 0.024088083999231458,
-      "per_second": 83028.60451930552,
+      "median_seconds": 0.02225170900055673,
+      "per_second": 89880.73679868637,
       "name": "tle_parse"
     },
     {
       "kind": "throughput",
       "operations": 20000,
-      "median_seconds": 0.01639916699787136,
-      "per_second": 1219574.1407228813,
+      "median_seconds": 0.01689004199579358,
+      "per_second": 1184129.6785988421,
       "name": "sgp4_propagate_near"
     },
     {
       "kind": "throughput",
       "operations": 10000,
-      "median_seconds": 0.009602292004274204,
-      "per_second": 1041418.0276488953,
+      "median_seconds": 0.009617582996725105,
+      "per_second": 1039762.2774251194,
       "name": "sgp4_propagate_deep"
     },
     {
       "kind": "throughput",
       "operations": 1000,
-      "median_seconds": 0.020307250000769272,
-      "per_second": 49243.49677884097,
+      "median_seconds": 0.0206856660079211,
+      "per_second": 48342.65426199345,
       "name": "conjunction_from_states"
     },
     {
       "kind": "throughput",
       "operations": 3,
-      "median_seconds": 0.024940791001426987,
-      "per_second": 120.28487788652554,
+      "median_seconds": 0.02580987500550691,
+      "per_second": 116.23458073159621,
       "name": "screen_8sat_24h"
     },
     {
       "kind": "throughput",
       "operations": 2000,
-      "median_seconds": 0.01648945799388457,
-      "per_second": 121289.6142942805,
+      "median_seconds": 0.016510542001924478,
+      "per_second": 121134.72711961115,
       "name": "threat_assess"
     },
     {
       "kind": "throughput",
       "operations": 50,
-      "median_seconds": 0.2651009580004029,
-      "per_second": 188.6073908489007,
+      "median_seconds": 0.27211025000724476,
+      "per_second": 183.74905024220433,
       "name": "resolve_entities_100"
     },
     {
       "kind": "throughput",
       "operations": 5000,
-      "median_seconds": 0.006932499993126839,
-      "per_second": 721240.534433062,
+      "median_seconds": 0.0069464589905692264,
+      "per_second": 719791.1924317394,
       "name": "track_process_detection"
     },
     {
       "kind": "latency",
       "requests": 200,
-      "p50_ms": 0.9706249984446913,
-      "p95_ms": 1.0735000105341896,
-      "max_ms": 9.109666993026622,
+      "p50_ms": 1.0153749899473041,
+      "p95_ms": 1.345374999800697,
+      "max_ms": 9.935374997439794,
       "path": "/health",
       "method": "GET",
       "name": "api_health"
@@ -79,9 +79,9 @@
     {
       "kind": "latency",
       "requests": 50,
-      "p50_ms": 1.031083011184819,
-      "p95_ms": 1.1313330032862723,
-      "max_ms": 7.903167002950795,
+      "p50_ms": 1.0419169993838295,
+      "p95_ms": 1.1537910031620413,
+      "max_ms": 9.233999997377396,
       "path": "/v1/propagate",
       "method": "POST",
       "name": "api_propagate"

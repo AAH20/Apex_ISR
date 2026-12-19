@@ -1076,6 +1076,40 @@ details.disclosure[open] summary {
   white-space: pre;
 }
 
+/* ── Passes view ───────────────────────────────────────────────────────── */
+
+.passes-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.passes-grid .kv {
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 7px 12px;
+  margin-bottom: 12px;
+}
+
+.passes-grid .kv dd {
+  text-align: left;
+}
+
+.passes-grid .data {
+  min-width: 560px;
+}
+
+.passes-grid .data th,
+.passes-grid .data td {
+  padding: 8px 10px;
+}
+
+.passes-grid .data td:nth-child(4),
+.passes-grid .data td:nth-child(5),
+.passes-grid .data td:nth-child(6) {
+  white-space: nowrap;
+}
+
 /* ── Threat view ───────────────────────────────────────────────────────── */
 
 .threat-grid {
@@ -1440,7 +1474,8 @@ dialog.palette::backdrop {
   .threat-grid,
   .entity-grid,
   .api-grid,
-  .cdm-grid {
+  .cdm-grid,
+  .passes-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -1531,6 +1566,27 @@ dialog.palette::backdrop {
 }
 
 @media (max-width: 640px) {
+  .rail {
+    padding: 8px 10px;
+  }
+
+  .rail-inner {
+    gap: 6px;
+  }
+
+  .nav-group {
+    gap: 6px;
+  }
+
+  .nav-heading {
+    display: none;
+  }
+
+  .nav-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+  }
+
   .topbar {
     flex-wrap: wrap;
     gap: 8px 12px;
@@ -1566,7 +1622,8 @@ dialog.palette::backdrop {
   .cdm-grid,
   .threat-grid,
   .entity-grid,
-  .api-grid {
+  .api-grid,
+  .passes-grid {
     gap: 12px;
   }
 

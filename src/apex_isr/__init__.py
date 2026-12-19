@@ -6,4 +6,4 @@ line interface (``apex_isr.cli``) and an MCP stdio server
 (``apex_isr.mcp_server``).
 """
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"

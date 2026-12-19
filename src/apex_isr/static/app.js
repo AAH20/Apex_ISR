@@ -7,6 +7,7 @@ const VIEWS = {
   overview: 'Overview',
   catalog: 'Catalog',
   conjunctions: 'Conjunctions',
+  passes: 'Passes',
   threat: 'Threat',
   entities: 'Entities',
   cot: 'CoT export',
@@ -42,6 +43,17 @@ const SAMPLE_OBSERVATIONS = [
   { source: 'osint', entity_type: 'person', name: 'Bob Jones', attributes: { role: 'logistics' } },
 ];
 
+const PASS_PRESETS = {
+  cairo: { lat: 30.0444, lon: 31.2357, label: 'Cairo' },
+  alexandria: { lat: 31.2001, lon: 29.9187, label: 'Alexandria' },
+  suez: { lat: 29.9668, lon: 32.5498, label: 'Suez' },
+  riyadh: { lat: 24.7136, lon: 46.6753, label: 'Riyadh' },
+  dubai: { lat: 25.2048, lon: 55.2708, label: 'Dubai' },
+  london: { lat: 51.5074, lon: -0.1278, label: 'London' },
+  singapore: { lat: 1.3521, lon: 103.8198, label: 'Singapore' },
+  newyork: { lat: 40.7128, lon: -74.006, label: 'New York' },
+};
+
 const THREAT_PRESETS = {
   approach: { speed: 760, bearing: 225, range: 0.35, altitude: 4000, hits: 8, size: 20, status: 'confirmed', maneuver: true },
   loiter: { speed: 6, bearing: 90, range: 0.12, altitude: 300, hits: 4, size: 2, status: 'tentative', maneuver: false },
@@ -62,6 +74,9 @@ const state = {
   screen: null,
   screenBusy: false,
   screenToken: 0,
+  passes: null,
+  passesBusy: false,
+  passesToken: 0,
   events: [],
   kvn: '',
   posToken: 0,
@@ -219,6 +234,7 @@ async function loadCatalog() {
   state.catalog = catalog;
   state.byId = new Map(catalog.objects.map((obj) => [obj.id, obj]));
   state.refEpochMs = Date.parse(catalog.epoch_end_utc || catalog.fetched_utc) || Date.now();
+  populatePassObjects();
   const counts = countRegimes(catalog.objects);
 
   q('tile-objects').textContent = String(catalog.objects.length);
@@ -581,6 +597,204 @@ async function analyzeEvent(event, index = 0) {
     q('cdm-badge').textContent = 'failed';
     q('cdm-badge').className = 'badge badge-danger';
   }
+}
+
+/* ── Ground-station passes ───────────────────────────────────────────── */
+
+function populatePassObjects() {
+  const select = q('pass-object');
+  if (!select || !state.catalog) return;
+  const previous = select.value;
+  select.innerHTML = state.catalog.objects
+    .map((obj) => `<option value="${escapeHtml(obj.id)}">${escapeHtml(obj.name)} · ${escapeHtml(obj.regime)}</option>`)
+    .join('');
+  const wanted = state.byId.has(previous)
+    ? previous
+    : state.byId.has('25544')
+      ? '25544'
+      : state.catalog.objects[0]?.id;
+  if (wanted) select.value = wanted;
+}
+
+function applyPassPreset() {
+  const preset = PASS_PRESETS[q('pass-preset').value];
+  if (!preset) return;
+  q('pass-lat').value = String(preset.lat);
+  q('pass-lon').value = String(preset.lon);
+}
+
+function passesParams() {
+  const objectId = q('pass-object').value;
+  const obj = objectId ? state.byId.get(objectId) : null;
+  if (!obj) throw new Error('Choose a catalog object.');
+  const lat = Number(q('pass-lat').value);
+  const lon = Number(q('pass-lon').value);
+  const minElev = Number(q('pass-minelev').value);
+  const windowMinutes = Number(q('pass-window').value);
+  if (!Number.isFinite(lat) || lat < -90 || lat > 90) throw new Error('Latitude must be within -90 to 90 degrees.');
+  if (!Number.isFinite(lon) || lon < -180 || lon > 180) throw new Error('Longitude must be within -180 to 180 degrees.');
+  if (!Number.isFinite(minElev) || minElev < 0 || minElev > 90) throw new Error('Minimum elevation must be within 0 to 90 degrees.');
+  if (!(windowMinutes > 0)) throw new Error('Window must be positive.');
+  return { objectId, obj, lat, lon, minElev, windowMinutes };
+}
+
+function stationLabel(presetKey, lat, lon) {
+  const preset = PASS_PRESETS[presetKey];
+  return `${preset ? preset.label : 'Custom'} · ${fmt(lat, 4)}°, ${fmt(lon, 4)}°`;
+}
+
+function formatDuration(seconds) {
+  if (!(seconds > 0)) return '–';
+  const total = Math.round(seconds);
+  const minutes = Math.floor(total / 60);
+  const rest = total - minutes * 60;
+  return `${minutes}m ${pad2(rest)}s`;
+}
+
+async function predictPasses() {
+  if (!state.catalog) {
+    toast('Catalog is not loaded yet', true);
+    return;
+  }
+  if (state.passesBusy) return;
+  let params;
+  try {
+    params = passesParams();
+  } catch (error) {
+    toast(error.message, true);
+    return;
+  }
+  const token = ++state.passesToken;
+  state.passesBusy = true;
+  const button = q('pass-submit');
+  button.disabled = true;
+  button.textContent = 'Predicting…';
+  const started = performance.now();
+  try {
+    const startIso = new Date(state.refEpochMs + state.offsetMinutes * 60000).toISOString();
+    q('pass-picture-time').textContent = `from ${formatUtc(startIso)}`;
+    const result = await api('POST', '/v1/passes', {
+      line1: params.obj.line1,
+      line2: params.obj.line2,
+      observer: { latitude_deg: params.lat, longitude_deg: params.lon, altitude_km: 0.0 },
+      start_utc: startIso,
+      window_minutes: params.windowMinutes,
+      min_elevation_deg: params.minElev,
+      step_seconds: 30,
+    });
+    if (token !== state.passesToken) return;
+    state.passes = {
+      ...result,
+      objectId: params.objectId,
+      lat: params.lat,
+      lon: params.lon,
+      presetKey: q('pass-preset').value,
+      windowMinutes: params.windowMinutes,
+      minElev: params.minElev,
+      elapsedMs: performance.now() - started,
+    };
+    renderPasses();
+  } catch (error) {
+    if (token === state.passesToken) toast(`Pass prediction failed: ${error.message}`, true);
+  } finally {
+    if (token === state.passesToken) {
+      state.passesBusy = false;
+      button.disabled = false;
+      button.textContent = 'Predict passes';
+    }
+  }
+}
+
+function renderPasses() {
+  const passes = state.passes;
+  if (!passes) return;
+  const obj = state.byId.get(passes.objectId);
+  const name = obj ? `${obj.name} · NORAD ${obj.id}` : `NORAD ${passes.satellite_number}`;
+  const count = passes.passes.length;
+  q('pass-empty').hidden = true;
+  q('pass-detail').hidden = false;
+  const badge = q('count-passes');
+  if (badge) badge.textContent = String(count);
+  if (count) {
+    const next = passes.passes[0];
+    q('pass-summary').textContent = `${count} pass${count === 1 ? '' : 'es'} · next ${formatUtcPart(next.aos_utc)} UTC`;
+  } else {
+    q('pass-summary').textContent = 'no complete passes';
+  }
+  const station = stationLabel(passes.presetKey, passes.lat, passes.lon);
+  const windowText = `${fmt(passes.windowMinutes / 60, 1)} h from ${formatUtc(passes.start_utc)} · mask ${fmt(passes.minElev, 0)}°`;
+  const next = passes.passes[0];
+  q('pass-kv').innerHTML =
+    `<dt>Object</dt><dd>${escapeHtml(name)}</dd>` +
+    `<dt>Station</dt><dd>${escapeHtml(station)}</dd>` +
+    `<dt>Window</dt><dd>${escapeHtml(windowText)}</dd>` +
+    `<dt>Next pass</dt><dd>${next ? `${escapeHtml(formatUtc(next.aos_utc))} · max ${fmt(next.max_elevation_deg, 1)}° · ${formatDuration(next.duration_seconds)}` : '–'}</dd>`;
+  const wrap = q('pass-table-wrap');
+  const none = q('pass-none');
+  const body = q('pass-rows');
+  if (!count) {
+    wrap.hidden = true;
+    none.hidden = false;
+    none.textContent = `No complete passes above ${fmt(passes.minElev, 0)}° in this ${fmt(passes.windowMinutes / 60, 1)} h window. Lower the mask, widen the window, or pick a LEO object - objects that stay above the mask for the whole window have no rise or set.`;
+    body.innerHTML = '';
+    return;
+  }
+  none.hidden = true;
+  wrap.hidden = false;
+  body.innerHTML = passes.passes
+    .map(
+      (item) =>
+        `<tr>` +
+        `<td title="${escapeHtml(item.aos_utc)}">${escapeHtml(formatUtcPart(item.aos_utc))}</td>` +
+        `<td title="${escapeHtml(item.tca_utc)}">${escapeHtml(formatUtcPart(item.tca_utc))}</td>` +
+        `<td title="${escapeHtml(item.los_utc)}">${escapeHtml(formatUtcPart(item.los_utc))}</td>` +
+        `<td class="num">${fmt(item.max_elevation_deg, 1)}°</td>` +
+        `<td class="num">${formatDuration(item.duration_seconds)}</td>` +
+        `<td class="num">${Math.round(item.aos_azimuth_deg)}° → ${Math.round(item.los_azimuth_deg)}°</td>` +
+        `<td><button class="btn btn-sm" type="button" data-pass-tca="${escapeHtml(item.tca_utc)}" data-pass-id="${escapeHtml(passes.objectId)}" title="Show TCA on the globe">Show</button></td>` +
+        `</tr>`
+    )
+    .join('');
+}
+
+function showPassOnGlobe(tcaIso, objectId) {
+  const tcaMs = Date.parse(tcaIso);
+  if (Number.isNaN(tcaMs)) return;
+  const slider = q('time-offset');
+  const min = Number(slider.min);
+  const max = Number(slider.max);
+  const wanted = Math.round((tcaMs - state.refEpochMs) / 60000);
+  const offset = Math.max(min, Math.min(max, wanted));
+  state.offsetMinutes = offset;
+  slider.value = String(offset);
+  q('time-offset-out').textContent = `${offsetLabel()} min`;
+  q('globe-sub').textContent = `Sub-satellite points · ${offsetLabel()} min`;
+  selectObject(objectId);
+  showView('overview');
+  refreshPositions();
+  if (offset !== wanted) {
+    toast(`TCA is outside the ±${max} min timeline; showing ${offsetLabel()}`);
+  }
+}
+
+function setupPasses() {
+  const form = q('pass-form');
+  if (!form) return;
+  q('pass-preset').addEventListener('change', applyPassPreset);
+  for (const id of ['pass-lat', 'pass-lon']) {
+    q(id).addEventListener('input', () => {
+      q('pass-preset').value = 'custom';
+    });
+  }
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    predictPasses();
+  });
+  q('pass-rows').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-pass-tca]');
+    if (!button) return;
+    showPassOnGlobe(button.dataset.passTca, button.dataset.passId);
+  });
 }
 
 /* ── Threat assessment ───────────────────────────────────────────────── */
@@ -952,6 +1166,14 @@ function paletteItems(query) {
       runScreen();
     },
   });
+  items.push({
+    kind: 'Action',
+    label: 'Predict passes from the selected station',
+    run: () => {
+      showView('passes');
+      predictPasses();
+    },
+  });
   if (state.catalog) {
     for (const obj of state.catalog.objects) {
       items.push({ kind: 'Object', label: `${obj.name} · NORAD ${obj.id}`, run: () => locateObject(obj.id) });
@@ -1029,6 +1251,7 @@ function showView(name, { replaceHash = false } = {}) {
   }
   if (name === 'api' && !state.openapiLoaded) loadOpenApi();
   if (name === 'conjunctions' && !state.screen && !state.screenBusy && state.catalog) runScreen();
+  if (name === 'passes' && !state.passes && !state.passesBusy && state.catalog) predictPasses();
 }
 
 function syncFromHash() {
@@ -1245,6 +1468,7 @@ async function boot() {
   setupScreen();
   setupThreat();
   setupEntities();
+  setupPasses();
   setupCot();
   setupApi();
   setupPalette();
@@ -1262,6 +1486,7 @@ async function boot() {
   if (state.catalog) {
     refreshPositions();
     runScreen();
+    if (state.view === 'passes' && !state.passes && !state.passesBusy) predictPasses();
   }
   window.setInterval(refreshHealth, 30000);
 }

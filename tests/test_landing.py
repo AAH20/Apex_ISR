@@ -14,7 +14,7 @@ from apex_isr.landing import render_index
 
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "src" / "apex_isr" / "static"
-VIEW_IDS = ("overview", "catalog", "conjunctions", "threat", "entities", "cot", "api")
+VIEW_IDS = ("overview", "catalog", "conjunctions", "passes", "threat", "entities", "cot", "api")
 
 
 @pytest.fixture(scope="module")

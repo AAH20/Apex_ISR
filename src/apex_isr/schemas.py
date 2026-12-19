@@ -30,6 +30,26 @@ class PropagateIn(TLEIn):
     )
 
 
+class ObserverIn(BaseModel):
+    """Ground station for pass prediction (WGS-72 geodetic)."""
+
+    latitude_deg: float = Field(ge=-90.0, le=90.0, description="Observer latitude in degrees")
+    longitude_deg: float = Field(ge=-180.0, le=180.0, description="Observer longitude in degrees")
+    altitude_km: float = Field(default=0.0, ge=-0.5, le=10.0, description="Observer altitude in km")
+
+
+class PassesIn(TLEIn):
+    """Ground-station pass prediction request."""
+
+    observer: ObserverIn
+    start_utc: str | None = Field(
+        default=None, description="Window start (ISO-8601 UTC); defaults to the TLE epoch"
+    )
+    window_minutes: float = Field(default=1440.0, gt=0.0, le=10080.0, description="Window length (minutes)")
+    min_elevation_deg: float = Field(default=10.0, ge=0.0, le=90.0, description="Elevation mask (degrees)")
+    step_seconds: float = Field(default=30.0, gt=0.0, le=600.0, description="Sampling step (seconds)")
+
+
 class StateIn(BaseModel):
     """ECI state vector (metres, m/s)."""
 

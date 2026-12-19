@@ -1,12 +1,12 @@
 {
-  "generated_at": "2026-12-19T09:28:29Z",
-  "version": "0.4.0",
+  "generated_at": "2026-12-19T10:04:54Z",
+  "version": "0.5.0",
   "params": "evaluation/params.json",
   "probes": {
     "tests": {
-      "passed": 616,
+      "passed": 642,
       "exit_code": 0,
-      "coverage": 0.9175
+      "coverage": 0.9179
     },
     "lint": {
       "available": true,
@@ -142,63 +142,63 @@
         {
           "name": "tle_parse",
           "metric": "per_second",
-          "value": 89250.52009766424,
+          "value": 85535.27139897607,
           "threshold": 10000.0,
           "passed": true
         },
         {
           "name": "sgp4_propagate_near",
           "metric": "per_second",
-          "value": 1176522.4935431909,
+          "value": 1200543.2456924878,
           "threshold": 5000.0,
           "passed": true
         },
         {
           "name": "sgp4_propagate_deep",
           "metric": "per_second",
-          "value": 1010160.4961890868,
+          "value": 953697.964272201,
           "threshold": 5000.0,
           "passed": true
         },
         {
           "name": "conjunction_from_states",
           "metric": "per_second",
-          "value": 48429.08163802631,
+          "value": 43562.1483252873,
           "threshold": 2000.0,
           "passed": true
         },
         {
           "name": "screen_8sat_24h",
           "metric": "per_second",
-          "value": 117.83439706207392,
+          "value": 110.93358038921983,
           "threshold": 5.0,
           "passed": true
         },
         {
           "name": "threat_assess",
           "metric": "per_second",
-          "value": 121522.37152911883,
+          "value": 114171.81643463112,
           "threshold": 5000.0,
           "passed": true
         },
         {
           "name": "track_process_detection",
           "metric": "per_second",
-          "value": 706913.6150889301,
+          "value": 688630.1107768774,
           "threshold": 5000.0,
           "passed": true
         },
         {
           "name": "api_health",
           "metric": "p95_ms",
-          "value": 1.1219589941902086,
+          "value": 1.0668329923646525,
           "threshold": 25.0,
           "passed": true
         },
         {
           "name": "api_propagate",
           "metric": "p95_ms",
-          "value": 1.2091669923393056,
+          "value": 1.1928750027436763,
           "threshold": 50.0,
           "passed": true
         }
@@ -275,8 +275,8 @@
       "evolution": 0.1
     },
     "evidence": {
-      "tests": "616 passed, exit 0; target \u2265 550",
-      "coverage": "91.75% line coverage; target \u2265 90%",
+      "tests": "642 passed, exit 0; target \u2265 550",
+      "coverage": "91.79% line coverage; target \u2265 90%",
       "lint": "0 ruff errors; target \u2264 0",
       "accuracy": "max |\u0394r| = 5.00e-09 km, max |\u0394v| = 5.00e-10 km/s over 48 states",
       "standards": "14/14 CDM/CoT structural checks",
