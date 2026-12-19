@@ -3,6 +3,8 @@
 
 import { createGlobe } from './globe.js';
 
+const RAD = Math.PI / 180;
+
 const VIEWS = {
   overview: 'Overview',
   catalog: 'Catalog',
@@ -92,6 +94,7 @@ const state = {
   selectedOverlayKey: null,
   activityFilter: 'all',
   globeReturnFocus: null,
+  measureMode: false,
   events: [],
   kvn: '',
   posToken: 0,
@@ -1928,6 +1931,14 @@ function paletteItems(query) {
       toggleGlobeExpanded();
     },
   });
+  items.push({
+    kind: 'Action',
+    label: 'Measure distance on the globe',
+    run: () => {
+      showView('overview');
+      setMeasureMode(true);
+    },
+  });
   if (state.catalog) {
     for (const obj of state.catalog.objects) {
       items.push({ kind: 'Object', label: `${obj.name} · NORAD ${obj.id}`, run: () => locateObject(obj.id) });
@@ -2016,6 +2027,7 @@ function locateObject(id) {
 function showView(name, { replaceHash = false } = {}) {
   if (!VIEWS[name]) name = 'overview';
   if (name !== 'overview') {
+    if (state.measureMode) setMeasureMode(false);
     const panel = q('globe-panel');
     if (panel && panel.classList.contains('globe-panel--expanded')) setGlobeExpanded(false);
   }
@@ -2131,6 +2143,7 @@ function setupGlobe() {
   globe = createGlobe(canvas, {
     onSelect: (id) => selectObject(id),
     onOverlay: (key) => selectOverlay(key),
+    onMeasure: (points) => updateMeasureReadout(points),
     onCursor: (coords) => {
       const node = q('globe-coords');
       if (!node) return;
@@ -2150,6 +2163,8 @@ function setupGlobe() {
   });
   const expandButton = q('globe-expand');
   if (expandButton) expandButton.addEventListener('click', toggleGlobeExpanded);
+  const measureButton = q('globe-measure');
+  if (measureButton) measureButton.addEventListener('click', () => setMeasureMode(!state.measureMode));
   setupGlobeLayerInputs();
   q('layer-tracks').addEventListener('change', (event) => globe.setOptions({ tracks: event.target.checked }));
   q('layer-night').addEventListener('change', (event) => globe.setOptions({ night: event.target.checked }));
@@ -2329,6 +2344,77 @@ function isTypingTarget(target) {
   return !['button', 'checkbox', 'radio', 'range', 'submit', 'reset'].includes(type);
 }
 
+function measureDistanceKm(a, b) {
+  const earthKm = 6371.0088;
+  const lat1 = a.lat * RAD;
+  const lat2 = b.lat * RAD;
+  const dLat = (b.lat - a.lat) * RAD;
+  const dLon = (b.lon - a.lon) * RAD;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+  return 2 * earthKm * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+function measureBearingDeg(a, b) {
+  const lat1 = a.lat * RAD;
+  const lat2 = b.lat * RAD;
+  const dLon = (b.lon - a.lon) * RAD;
+  const y = Math.sin(dLon) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  return ((Math.atan2(y, x) / RAD) + 360) % 360;
+}
+
+function formatMeasurePoint(point) {
+  const latValue = Math.abs(point.lat) < 0.005 ? 0 : point.lat;
+  const lonValue = Math.abs(point.lon) < 0.005 ? 0 : point.lon;
+  return `${fmt(Math.abs(latValue), 2)}°${latValue >= 0 ? 'N' : 'S'} ${fmt(Math.abs(lonValue), 2)}°${lonValue >= 0 ? 'E' : 'W'}`;
+}
+
+function updateMeasureReadout(points) {
+  const node = q('measure-readout');
+  if (!node) return;
+  if (!state.measureMode) {
+    node.hidden = true;
+    node.replaceChildren();
+    return;
+  }
+  node.hidden = false;
+  node.replaceChildren();
+  const line = (text) => {
+    const span = document.createElement('span');
+    span.className = 'measure-line';
+    span.textContent = text;
+    return span;
+  };
+  if (!points || !points.length) {
+    node.append(line('Measuring · click the start point'));
+    return;
+  }
+  const a = points[0];
+  if (points.length === 1) {
+    node.append(line(`A ${formatMeasurePoint(a)} · click the end point`));
+    return;
+  }
+  const b = points[1];
+  const km = measureDistanceKm(a, b);
+  const nm = km * 0.5399568;
+  const bearing = measureBearingDeg(a, b);
+  node.append(line(`A ${formatMeasurePoint(a)} → B ${formatMeasurePoint(b)}`));
+  node.append(line(`${fmt(km, 1)} km · ${fmt(nm, 1)} nm · bearing ${fmt(bearing, 1)}°`));
+}
+
+function setMeasureMode(enabled) {
+  const active = Boolean(enabled);
+  state.measureMode = active;
+  const button = q('globe-measure');
+  if (button) {
+    button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    button.textContent = active ? 'Measuring' : 'Measure';
+    button.title = active ? 'Exit measure mode (M or Esc)' : 'Measure great-circle distance (M)';
+  }
+  if (globe) globe.setMeasureMode(active);
+  else if (!active) updateMeasureReadout([]);
+}
+
 function setGlobeExpanded(expanded) {
   const panel = q('globe-panel');
   const button = q('globe-expand');
@@ -2397,7 +2483,8 @@ function setupShortcuts() {
       if (document.querySelector('dialog[open]')) return;
       if (event.key === 'Escape') {
         event.preventDefault();
-        setGlobeExpanded(false);
+        if (state.measureMode) setMeasureMode(false);
+        else setGlobeExpanded(false);
         return;
       }
       if (event.key === 'Tab') {
@@ -2422,6 +2509,11 @@ function setupShortcuts() {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     if (isTypingTarget(event.target)) return;
     if (document.querySelector('dialog[open]')) return;
+    if (event.key === 'Escape' && state.measureMode) {
+      event.preventDefault();
+      setMeasureMode(false);
+      return;
+    }
     if (event.key === '?') {
       event.preventDefault();
       openShortcuts();
@@ -2430,6 +2522,11 @@ function setupShortcuts() {
     if ((event.key === 'f' || event.key === 'F') && state.view === 'overview') {
       event.preventDefault();
       toggleGlobeExpanded();
+      return;
+    }
+    if ((event.key === 'm' || event.key === 'M') && state.view === 'overview') {
+      event.preventDefault();
+      setMeasureMode(!state.measureMode);
     }
   });
 }

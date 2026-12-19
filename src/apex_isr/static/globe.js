@@ -33,7 +33,7 @@ function sunPosition(date) {
   return { lat: dec / DEG, lon };
 }
 
-export function createGlobe(canvas, { onSelect, onOverlay, onCursor } = {}) {
+export function createGlobe(canvas, { onSelect, onOverlay, onCursor, onMeasure } = {}) {
   const ctx = canvas.getContext('2d');
   const view = { lon0: 20, lat0: 16, zoom: 1 };
   let objects = [];
@@ -57,6 +57,9 @@ export function createGlobe(canvas, { onSelect, onOverlay, onCursor } = {}) {
   let lastY = 0;
   let moved = 0;
   let rotationHandle = 0;
+  let measureMode = false;
+  let measurePoints = [];
+  let measureDown = null;
   const reducedMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
   function resize() {
@@ -388,6 +391,75 @@ export function createGlobe(canvas, { onSelect, onOverlay, onCursor } = {}) {
     }
   }
 
+  function drawMeasure() {
+    if (!measurePoints.length) return;
+    const color = '#5cc8ff';
+    ctx.save();
+    if (measurePoints.length === 2) {
+      const first = measurePoints[0];
+      const second = measurePoints[1];
+      const lat1 = first.lat * DEG;
+      const lon1 = first.lon * DEG;
+      const lat2 = second.lat * DEG;
+      const lon2 = second.lon * DEG;
+      const x1 = Math.cos(lat1) * Math.cos(lon1);
+      const y1 = Math.cos(lat1) * Math.sin(lon1);
+      const z1 = Math.sin(lat1);
+      const x2 = Math.cos(lat2) * Math.cos(lon2);
+      const y2 = Math.cos(lat2) * Math.sin(lon2);
+      const z2 = Math.sin(lat2);
+      const omega = Math.acos(clamp(x1 * x2 + y1 * y2 + z1 * z2, -1, 1));
+      if (omega > 1e-8) {
+        const steps = 72;
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i <= steps; i += 1) {
+          const t = i / steps;
+          const s1 = Math.sin((1 - t) * omega) / Math.sin(omega);
+          const s2 = Math.sin(t * omega) / Math.sin(omega);
+          const x = s1 * x1 + s2 * x2;
+          const y = s1 * y1 + s2 * y2;
+          const z = s1 * z1 + s2 * z2;
+          const lat = Math.atan2(z, Math.hypot(x, y)) / DEG;
+          const lon = Math.atan2(y, x) / DEG;
+          const p = project(lat, lon);
+          if (!p.visible) {
+            started = false;
+            continue;
+          }
+          if (!started) {
+            ctx.moveTo(p.x, p.y);
+            started = true;
+          } else {
+            ctx.lineTo(p.x, p.y);
+          }
+        }
+        ctx.strokeStyle = 'rgba(92, 200, 255, 0.95)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([5, 4]);
+        ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+    measurePoints.forEach((point, index) => {
+      const p = project(point.lat, point.lon);
+      if (!p.visible) return;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 5.2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(5, 10, 18, 0.92)';
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = '#e8eef7';
+      ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(index === 0 ? 'A' : 'B', p.x, p.y + 0.5);
+    });
+    ctx.restore();
+  }
+
   function draw() {
     r = baseR * view.zoom;
     ctx.clearRect(0, 0, width, height);
@@ -434,6 +506,7 @@ export function createGlobe(canvas, { onSelect, onOverlay, onCursor } = {}) {
     drawTracks();
     drawOverlays();
     drawMarkers();
+    drawMeasure();
 
     let visible = 0;
     for (const obj of objects) {
@@ -514,6 +587,16 @@ export function createGlobe(canvas, { onSelect, onOverlay, onCursor } = {}) {
 
   function pointerDown(event) {
     if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse') return;
+    if (measureMode) {
+      const point = pointForEvent(event);
+      measureDown = { x: point.x, y: point.y };
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch {
+        /* pointer capture is best-effort */
+      }
+      return;
+    }
     dragging = true;
     moved = 0;
     if (typeof onCursor === 'function') onCursor(null);
@@ -542,6 +625,14 @@ export function createGlobe(canvas, { onSelect, onOverlay, onCursor } = {}) {
       return;
     }
     if (typeof onCursor === 'function') onCursor(unproject(point.x, point.y));
+    if (measureMode) {
+      if (hoverId || hoverOverlayKey) {
+        hoverId = null;
+        hoverOverlayKey = null;
+        draw();
+      }
+      return;
+    }
     const overlayHit = pickOverlay(point.x, point.y);
     const hit = overlayHit ? null : pickObject(point.x, point.y);
     const nextKey = overlayHit ? `feature:${overlayHit.key}` : hit;
@@ -555,6 +646,22 @@ export function createGlobe(canvas, { onSelect, onOverlay, onCursor } = {}) {
   }
 
   function pointerUp(event) {
+    if (measureMode) {
+      if (!measureDown) return;
+      const start = measureDown;
+      measureDown = null;
+      const point = pointForEvent(event);
+      if (Math.hypot(point.x - start.x, point.y - start.y) < 6) {
+        const geo = unproject(point.x, point.y);
+        if (geo) {
+          if (measurePoints.length >= 2) measurePoints = [];
+          measurePoints.push(geo);
+          if (typeof onMeasure === 'function') onMeasure(measurePoints.map((p) => ({ ...p })));
+          draw();
+        }
+      }
+      return;
+    }
     if (!dragging) return;
     dragging = false;
     canvas.classList.remove('dragging');
@@ -574,6 +681,7 @@ export function createGlobe(canvas, { onSelect, onOverlay, onCursor } = {}) {
 
   function pointerCancel() {
     dragging = false;
+    measureDown = null;
     canvas.classList.remove('dragging');
   }
 
@@ -626,6 +734,7 @@ export function createGlobe(canvas, { onSelect, onOverlay, onCursor } = {}) {
   canvas.addEventListener('keydown', keyDown);
   canvas.addEventListener('wheel', wheel, { passive: false });
   canvas.addEventListener('dblclick', () => {
+    if (measureMode) return;
     view.lon0 = 20;
     view.lat0 = 16;
     view.zoom = 1;
@@ -721,6 +830,20 @@ export function createGlobe(canvas, { onSelect, onOverlay, onCursor } = {}) {
       view.lon0 = lon;
       view.lat0 = clamp(lat, -75, 75);
       view.zoom = clamp(zoom, 0.8, 1.32);
+      draw();
+    },
+    setMeasureMode(enabled) {
+      measureMode = Boolean(enabled);
+      measurePoints = [];
+      measureDown = null;
+      dragging = false;
+      moved = 0;
+      hoverId = null;
+      hoverOverlayKey = null;
+      canvas.classList.remove('dragging');
+      canvas.classList.toggle('measuring', measureMode);
+      canvas.style.cursor = '';
+      if (typeof onMeasure === 'function') onMeasure([]);
       draw();
     },
     getView() {

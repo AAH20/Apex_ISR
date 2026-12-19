@@ -9,7 +9,7 @@
 // dependencies: it talks to Chrome DevTools Protocol directly.
 //
 // Covers: boot, health pill, globe pixels + live layer overlays (plot, layer
-// toggle, click-to-inspect), cursor coordinate readout, Live activity filters + selection, timeline transport + target UTC + theater presets, expanded globe + shortcut sheet, catalog search/filter/select, screening + CDM KVN,
+// toggle, click-to-inspect), cursor coordinate readout, Live activity filters + selection, timeline transport + target UTC + theater presets, expanded globe + measure tool + shortcut sheet, catalog search/filter/select, screening + CDM KVN,
 // threat presets, entity resolution, CoT encoding, API reference + console,
 // command palette (objects + live features), horizontal-overflow gate at
 // 320/390/768/1024/1440/1920 across all nine views, and JS error capture.
@@ -426,13 +426,100 @@ try {
   check(
     'shortcuts sheet opens from ? with key rows',
     await evaluate(
-      "document.querySelectorAll('#shortcuts .shortcuts-row').length === 8 && document.getElementById('shortcuts-title').textContent.includes('Keyboard shortcuts')"
+      "document.querySelectorAll('#shortcuts .shortcuts-row').length === 9 && document.getElementById('shortcuts-title').textContent.includes('Keyboard shortcuts')"
     ),
     await evaluate("document.querySelectorAll('#shortcuts .shortcuts-row').length + ' rows'")
   );
   await shot('01d-shortcuts-1440');
   await evaluate("document.getElementById('shortcuts-close').click(); true");
   await waitFor("!document.getElementById('shortcuts').open", 'shortcuts closed', 5000);
+
+  await evaluate("document.getElementById('globe').scrollIntoView({ block: 'center' }); true");
+  await sleep(220);
+  const measureRect = await evaluate(
+    "(() => { const r = document.getElementById('globe').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; })()"
+  );
+  function projectForMeasure(lat, lon) {
+    const la = lat * DEG;
+    const dl = (lon - LON0) * DEG;
+    const x = Math.cos(la) * Math.sin(dl);
+    const y = Math.cos(LAT0) * Math.sin(la) - Math.sin(LAT0) * Math.cos(la) * Math.cos(dl);
+    const radius = measureRect.width * 0.38;
+    return {
+      x: measureRect.left + measureRect.width / 2 + x * radius,
+      y: measureRect.top + measureRect.height / 2 - y * radius,
+    };
+  }
+  await evaluate("document.getElementById('globe-measure').click(); true");
+  await waitFor(
+    "document.getElementById('globe-measure').getAttribute('aria-pressed') === 'true' && document.getElementById('globe').classList.contains('measuring') && !document.getElementById('measure-readout').hidden",
+    'measure mode',
+    5000
+  );
+  check(
+    'measure mode prompts for two points + highlights button',
+    await evaluate(
+      "document.getElementById('measure-readout').textContent.includes('start point') && getComputedStyle(document.getElementById('globe')).cursor === 'crosshair'"
+    ),
+    await evaluate("document.getElementById('measure-readout').textContent + ' · cursor ' + getComputedStyle(document.getElementById('globe')).cursor")
+  );
+  async function clickGlobeAt(point) {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y, button: 'none' });
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: point.x, y: point.y, button: 'left', buttons: 1, clickCount: 1 });
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: point.x, y: point.y, button: 'left', buttons: 0, clickCount: 1 });
+    await sleep(120);
+  }
+  await clickGlobeAt(projectForMeasure(10, 15));
+  await waitFor("document.getElementById('measure-readout').textContent.includes('click the end point')", 'measure first point', 5000);
+  await clickGlobeAt(projectForMeasure(25, 45));
+  await waitFor("document.getElementById('measure-readout').textContent.includes('km ·')", 'measure result', 5000);
+  const measureText = await evaluate("document.getElementById('measure-readout').innerText.replace(/\\s+/g, ' ')");
+  const measureMatch = measureText.match(/([\d.]+) km · ([\d.]+) nm · bearing ([\d.]+)°/);
+  const expectedKm = (() => {
+    const R0 = 6371.0088;
+    const lat1 = 10 * DEG;
+    const lat2 = 25 * DEG;
+    const dLat = (25 - 10) * DEG;
+    const dLon = (45 - 15) * DEG;
+    const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) ** 2;
+    return 2 * R0 * Math.asin(Math.min(1, Math.sqrt(h)));
+  })();
+  const expectedBearing = (() => {
+    const lat1 = 10 * DEG;
+    const lat2 = 25 * DEG;
+    const dLon = (45 - 15) * DEG;
+    const y = Math.sin(dLon) * Math.cos(lat2);
+    const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+    return ((Math.atan2(y, x) / DEG) + 360) % 360;
+  })();
+  check(
+    'measure two points shows geodesic distance + bearing',
+    Boolean(measureMatch) &&
+      Math.abs(Number(measureMatch[1]) - expectedKm) < 5 &&
+      Math.abs(Number(measureMatch[3]) - expectedBearing) < 1.5,
+    `${measureText} (expected ${expectedKm.toFixed(1)} km, bearing ${expectedBearing.toFixed(1)}°)`
+  );
+  await shot('01e-measure-1440');
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true");
+  await waitFor(
+    "document.getElementById('globe-measure').getAttribute('aria-pressed') === 'false' && !document.getElementById('globe').classList.contains('measuring') && document.getElementById('measure-readout').hidden",
+    'measure cleared',
+    5000
+  );
+  check('Escape exits measure mode and hides readout', true, 'cleared');
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true })); true");
+  await waitFor(
+    "document.getElementById('globe-measure').getAttribute('aria-pressed') === 'true' && !document.getElementById('measure-readout').hidden",
+    'M measure mode',
+    5000
+  );
+  check(
+    'M shortcut enters measure mode',
+    await evaluate("document.getElementById('measure-readout').textContent.includes('start point')"),
+    await evaluate("document.getElementById('measure-readout').textContent")
+  );
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true");
+  await waitFor("document.getElementById('globe-measure').getAttribute('aria-pressed') === 'false'", 'M measure cleared', 5000);
 
   await clickView('catalog');
   await waitFor("document.querySelectorAll('#catalog-rows tr').length === 16", 'catalog rows');

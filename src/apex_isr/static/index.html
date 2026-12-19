@@ -161,6 +161,7 @@
               <button class="btn btn-sm" type="button" id="globe-zoom-in" aria-label="Zoom in">+</button>
               <button class="btn btn-sm" type="button" id="globe-reset">Reset view</button>
               <button class="btn btn-sm" type="button" id="globe-expand" aria-pressed="false" title="Expand globe (F)">Expand</button>
+              <button class="btn btn-sm" type="button" id="globe-measure" aria-pressed="false" title="Measure great-circle distance (M)">Measure</button>
             </div>
           </header>
           <div class="globe-live-bar" aria-label="Live map layers">
@@ -172,6 +173,7 @@
           </div>
           <div class="globe-wrap">
             <canvas id="globe" width="640" height="640" tabindex="0" role="img" aria-label="Orthographic globe showing satellite sub-satellite points and live map layers"></canvas>
+            <div class="measure-readout" id="measure-readout" role="status" aria-live="polite" hidden></div>
           </div>
           <div class="globe-controls">
             <div class="chips">
@@ -899,6 +901,7 @@
     <div class="shortcuts-row"><span>Open command palette</span><span class="shortcut-keys"><kbd>⌘K</kbd><span class="shortcut-or">/</span><kbd>Ctrl+K</kbd></span></div>
     <div class="shortcuts-row"><span>This shortcut sheet</span><span class="shortcut-keys"><kbd>?</kbd></span></div>
     <div class="shortcuts-row"><span>Expand or collapse the globe</span><span class="shortcut-keys"><kbd>F</kbd></span></div>
+    <div class="shortcuts-row"><span>Measure great-circle distance</span><span class="shortcut-keys"><kbd>M</kbd></span></div>
     <div class="shortcuts-row"><span>Close dialogs or exit the expanded globe</span><span class="shortcut-keys"><kbd>Esc</kbd></span></div>
     <h3 class="shortcuts-group">Globe <small>when the globe is focused</small></h3>
     <div class="shortcuts-row"><span>Rotate the view</span><span class="shortcut-keys"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span></div>

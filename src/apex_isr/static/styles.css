@@ -650,6 +650,7 @@ kbd {
 }
 
 .globe-wrap {
+  position: relative;
   display: flex;
   justify-content: center;
   padding: 6px 12px 2px;
@@ -667,6 +668,37 @@ kbd {
 
 #globe.dragging {
   cursor: grabbing;
+}
+
+#globe.measuring {
+  cursor: crosshair;
+}
+
+.measure-readout {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 2;
+  max-width: calc(100% - 32px);
+  padding: 7px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: rgba(5, 10, 18, 0.9);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.measure-line {
+  display: block;
+}
+
+.measure-line + .measure-line {
+  color: var(--accent);
 }
 
 body.globe-expanded {
@@ -808,6 +840,12 @@ body.globe-expanded {
 .timeline-play[aria-pressed="true"] {
   border-color: var(--accent);
   color: var(--accent);
+}
+
+#globe-measure[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: rgba(92, 200, 255, 0.12);
 }
 
 .timeline-hint {
