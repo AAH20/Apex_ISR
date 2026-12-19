@@ -8,10 +8,11 @@
 // Requires Node >= 22 (global WebSocket) and a local Chrome/Chromium. No npm
 // dependencies: it talks to Chrome DevTools Protocol directly.
 //
-// Covers: boot, health pill, globe pixels, catalog search/filter/select,
-// screening + CDM KVN, threat presets, entity resolution, CoT encoding, API
-// reference + console, command palette, horizontal-overflow gate at
-// 320/390/768/1024/1440/1920 across all seven views, and JS error capture.
+// Covers: boot, health pill, globe pixels + live layer overlays (plot, layer
+// toggle, click-to-inspect), catalog search/filter/select, screening + CDM KVN,
+// threat presets, entity resolution, CoT encoding, API reference + console,
+// command palette (objects + live features), horizontal-overflow gate at
+// 320/390/768/1024/1440/1920 across all nine views, and JS error capture.
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -199,7 +200,86 @@ try {
       "(() => { const c = document.getElementById('globe'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n > 20000; })()"
     )
   );
+  await waitFor(
+    "['count-globe-hazards', 'count-globe-conflicts', 'count-globe-aircraft'].every((id) => /^[0-9]+$/.test(document.getElementById(id).textContent))",
+    'globe live layers',
+    60000
+  );
+  const layerCounts = await evaluate(
+    "`hazards ${document.getElementById('count-globe-hazards').textContent} · conflicts ${document.getElementById('count-globe-conflicts').textContent} · aircraft ${document.getElementById('count-globe-aircraft').textContent}`"
+  );
+  check(
+    'globe live layers plot hazards, conflicts and aircraft',
+    await evaluate(
+      "['count-globe-hazards', 'count-globe-conflicts', 'count-globe-aircraft'].every((id) => Number(document.getElementById(id).textContent) >= 1)"
+    ),
+    layerCounts
+  );
+  check(
+    'globe live layer status is healthy',
+    await evaluate(
+      "document.getElementById('globe-layers-status').textContent.includes('updated') && !document.getElementById('globe-layers-status').classList.contains('is-warn')"
+    ),
+    await evaluate("document.getElementById('globe-layers-status').textContent")
+  );
+  await evaluate("document.getElementById('layer-aircraft').click(); true");
+  check(
+    'globe layer toggle hides aircraft and marks count off',
+    await evaluate(
+      "document.getElementById('count-globe-aircraft').textContent === 'off' && !document.getElementById('layer-aircraft').checked"
+    )
+  );
+  await evaluate("document.getElementById('layer-aircraft').click(); true");
+  await waitFor(
+    "/^[0-9]+$/.test(document.getElementById('count-globe-aircraft').textContent) && document.getElementById('layer-aircraft').checked",
+    'aircraft layer restored',
+    15000
+  );
   await shot('01-overview-1440');
+
+  const eventsPayload = await (await fetch(`${BASE}/v1/live/events?limit=15`)).json();
+  const DEG = Math.PI / 180;
+  const LAT0 = 16 * DEG;
+  const LON0 = 20;
+  await evaluate("document.getElementById('globe').scrollIntoView({ block: 'center' }); true");
+  await sleep(180);
+  const globeRect = await evaluate(
+    "(() => { const r = document.getElementById('globe').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; })()"
+  );
+  function projectOverlay(lat, lon) {
+    const la = lat * DEG;
+    const dl = (lon - LON0) * DEG;
+    const cosC = Math.sin(LAT0) * Math.sin(la) + Math.cos(LAT0) * Math.cos(la) * Math.cos(dl);
+    const x = Math.cos(la) * Math.sin(dl);
+    const y = Math.cos(LAT0) * Math.sin(la) - Math.sin(LAT0) * Math.cos(la) * Math.cos(dl);
+    const radius = globeRect.width * 0.38;
+    return { x: globeRect.left + globeRect.width / 2 + x * radius, y: globeRect.top + globeRect.height / 2 - y * radius, visible: cosC > 0.25 };
+  }
+  const conflictTargets = (eventsPayload.conflicts || [])
+    .filter((item) => Number.isFinite(Number(item.latitude)) && Number.isFinite(Number(item.longitude)))
+    .map((item) => ({ item, point: projectOverlay(Number(item.latitude), Number(item.longitude)) }))
+    .filter((entry) => entry.point.visible);
+  if (conflictTargets.length && globeRect.top < 1000) {
+    const target = conflictTargets[0];
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: target.point.x, y: target.point.y, button: 'none' });
+    await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: target.point.x, y: target.point.y, button: 'left', buttons: 1, clickCount: 1 });
+    await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: target.point.x, y: target.point.y, button: 'left', buttons: 0, clickCount: 1 });
+    await waitFor("!document.getElementById('overlay-detail').hidden", 'overlay inspector', 5000);
+    check(
+      'globe overlay click opens live feature inspector',
+      await evaluate(
+        "document.querySelector('#overlay-detail [data-overlay-nav]') !== null && ['HAZARD', 'CONFLICT', 'AIRCRAFT'].includes(document.getElementById('inspector-badge').textContent)"
+      ),
+      await evaluate(
+        "document.getElementById('inspector-badge').textContent + ' · ' + document.querySelector('#overlay-detail .inspector-title').textContent"
+      )
+    );
+    await shot('01b-overview-feature-1440');
+  } else {
+    check('globe overlay click opens live feature inspector', false, 'no visible conflict overlay was clickable');
+  }
+  await evaluate("window.scrollTo(0, 0); true");
+  await sleep(120);
 
   await clickView('catalog');
   await waitFor("document.querySelectorAll('#catalog-rows tr').length === 16", 'catalog rows');
@@ -327,6 +407,24 @@ try {
   await evaluate("document.getElementById('palette-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); true");
   await waitFor("!document.getElementById('view-overview').hidden && document.getElementById('inspector-detail').innerText.includes('HST')", 'palette run');
   check('palette Enter selects object + switches view', true);
+
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); true");
+  await waitFor("document.getElementById('palette').open", 'palette open live');
+  await evaluate(
+    "(() => { const i = document.getElementById('palette-input'); i.value = 'ukraine'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()"
+  );
+  await waitFor("document.querySelectorAll('#palette-list .palette-item').length >= 1", 'palette filtered live');
+  const paletteLive = await evaluate("document.querySelector('#palette-list .palette-item').innerText.replace(/\\s+/g, ' ')");
+  check('palette finds live map features', paletteLive.includes('Ukraine') && paletteLive.toLowerCase().includes('live'), paletteLive);
+  await evaluate("document.getElementById('palette-input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); true");
+  await waitFor("!document.getElementById('view-overview').hidden && !document.getElementById('overlay-detail').hidden", 'palette live run');
+  check(
+    'palette Enter selects live feature',
+    await evaluate(
+      "document.getElementById('inspector-badge').textContent === 'CONFLICT' && document.querySelector('#overlay-detail .inspector-title').textContent.includes('Ukraine')"
+    ),
+    await evaluate("document.querySelector('#overlay-detail .inspector-title').textContent")
+  );
 
   await clickView('catalog');
   await evaluate("document.getElementById('catalog-refresh').click(); true");

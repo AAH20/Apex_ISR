@@ -116,7 +116,7 @@
         <div>
           <p class="eyebrow">Orbital picture</p>
           <h1 id="h-overview">Overview</h1>
-          <p class="lede">Sub-satellite geometry computed from the bundled CelesTrak element sets. Drag the globe to rotate, scroll or pinch to zoom, and click or tap a marker to inspect.</p>
+          <p class="lede">Sub-satellite geometry from the bundled CelesTrak element sets, overlaid with toggleable live hazards, conflict zones and air traffic. Drag to rotate, scroll or pinch to zoom, and click a marker to inspect.</p>
         </div>
         <div class="view-actions">
           <button class="btn btn-sm" type="button" id="btn-open-catalog">Open catalog</button>
@@ -160,8 +160,15 @@
               <button class="btn btn-sm" type="button" id="globe-reset">Reset view</button>
             </div>
           </header>
+          <div class="globe-live-bar" aria-label="Live map layers">
+            <span class="globe-live-title">Live layers</span>
+            <label class="chip"><input type="checkbox" id="layer-hazards" checked> <i class="layer-swatch swatch-hazard" aria-hidden="true"></i>Hazards <b id="count-globe-hazards">–</b></label>
+            <label class="chip"><input type="checkbox" id="layer-conflicts" checked> <i class="layer-swatch swatch-conflict" aria-hidden="true"></i>Conflicts <b id="count-globe-conflicts">–</b></label>
+            <label class="chip"><input type="checkbox" id="layer-aircraft" checked> <i class="layer-swatch swatch-aircraft" aria-hidden="true"></i>Aircraft <b id="count-globe-aircraft">–</b></label>
+            <span class="globe-live-status" id="globe-layers-status" role="status">loading live layers…</span>
+          </div>
           <div class="globe-wrap">
-            <canvas id="globe" width="640" height="640" tabindex="0" role="img" aria-label="Orthographic globe showing satellite sub-satellite points"></canvas>
+            <canvas id="globe" width="640" height="640" tabindex="0" role="img" aria-label="Orthographic globe showing satellite sub-satellite points and live map layers"></canvas>
           </div>
           <div class="globe-controls">
             <div class="chips">
@@ -193,6 +200,7 @@
             <div class="panel-body" id="inspector-body">
               <p class="empty" id="inspector-empty">No object selected. Click a marker on the globe or pick an entry in the catalog.</p>
               <div id="inspector-detail" hidden></div>
+              <div id="overlay-detail" hidden></div>
             </div>
           </section>
 

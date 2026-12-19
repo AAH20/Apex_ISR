@@ -83,6 +83,12 @@ const state = {
   liveLoaded: false,
   liveToken: 0,
   catalogRefreshBusy: false,
+  globeLive: { hazards: null, events: null, aviation: null },
+  globeLiveLoading: { hazards: false, events: false, aviation: false },
+  globeLiveLoaded: { hazards: false, events: false, aviation: false },
+  globeLayersPrimed: false,
+  overlayFeatures: new Map(),
+  selectedOverlayKey: null,
   events: [],
   kvn: '',
   posToken: 0,
@@ -416,17 +422,46 @@ function scheduleOffsetRefresh() {
 }
 
 function selectObject(id) {
+  state.selectedOverlayKey = null;
   state.selectedId = id || null;
-  if (globe) globe.setSelected(state.selectedId);
+  if (globe) {
+    globe.clearOverlaySelection();
+    globe.setSelected(state.selectedId);
+  }
   renderInspector();
   renderCatalog();
 }
 
 function renderInspector() {
-  const obj = state.selectedId ? state.byId.get(state.selectedId) : null;
+  const overlayDetail = q('overlay-detail');
+  const feature = state.selectedOverlayKey ? state.overlayFeatures.get(state.selectedOverlayKey) : null;
+  const obj = !feature && state.selectedId ? state.byId.get(state.selectedId) : null;
   const empty = q('inspector-empty');
   const detail = q('inspector-detail');
   const badge = q('inspector-badge');
+  if (feature) {
+    empty.hidden = true;
+    detail.hidden = true;
+    overlayDetail.hidden = false;
+    badge.hidden = false;
+    badge.textContent = feature.badge;
+    badge.className = feature.badgeClass;
+    overlayDetail.innerHTML =
+      `<div class="inspector-title"><span>${escapeHtml(feature.title)}</span></div>` +
+      `<div class="inspector-id">${escapeHtml(feature.kindLabel)}</div>` +
+      `<dl class="kv">` +
+      feature.rows
+        .map(([label, value]) => `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd>`)
+        .join('') +
+      `</dl>` +
+      `<div class="row mt">` +
+      `<button class="btn btn-sm" type="button" data-overlay-locate="${escapeHtml(feature.key)}">Center</button>` +
+      `<button class="btn btn-sm" type="button" data-overlay-nav="${escapeHtml(feature.view)}">${escapeHtml(feature.viewLabel)}</button>` +
+      `</div>`;
+    return;
+  }
+  overlayDetail.hidden = true;
+  overlayDetail.innerHTML = '';
   if (!obj) {
     empty.hidden = false;
     detail.hidden = true;
@@ -456,6 +491,296 @@ function renderInspector() {
     `<button class="btn btn-sm" type="button" data-inspector="globe">Center on globe</button>` +
     `<button class="btn btn-sm" type="button" data-inspector="cot">Use in CoT</button>` +
     `</div>`;
+}
+
+/* ── Globe live layers ───────────────────────────────────────────────── */
+
+const GLOBE_LAYER_DEFS = [
+  { id: 'layer-hazards', data: 'hazards', path: '/v1/live/hazards?limit=25', label: 'Hazards', countId: 'count-globe-hazards' },
+  { id: 'layer-conflicts', data: 'events', path: '/v1/live/events?limit=15', label: 'Conflicts', countId: 'count-globe-conflicts' },
+  {
+    id: 'layer-aircraft',
+    data: 'aviation',
+    path: '/v1/live/aviation?lat=30.0444&lon=31.2357&radius_nm=250',
+    label: 'Aircraft',
+    countId: 'count-globe-aircraft',
+  },
+];
+
+const HAZARD_COLORS = {
+  earthquake: '#ffb454',
+  wildfires: '#ff7a45',
+  severeStorms: '#5cc8ff',
+  volcanoes: '#ff6b6b',
+  floods: '#4fb6ff',
+  drought: '#e3c16f',
+  dustHaze: '#d0a35c',
+  landslides: '#c792ea',
+  snow: '#bfe8ff',
+  seaLakeIce: '#9bd8ff',
+  tempExtremes: '#ff9f6b',
+  'tropical-cyclone': '#ffc857',
+  outbreak: '#c792ea',
+  disaster: '#ff6b6b',
+};
+
+function overlayCoord(value) {
+  if (value === null || value === undefined || value === '') return Number.NaN;
+  return Number(value);
+}
+
+function addHazardOverlays(data, add) {
+  let count = 0;
+  const push = (item, section, index) => {
+    if (count >= 60) return;
+    const lat = overlayCoord(item.latitude);
+    const lon = overlayCoord(item.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const kind = String(item.kind || 'hazard');
+    const color = HAZARD_COLORS[kind] || '#ffb454';
+    const magnitude = Number(item.magnitude);
+    const size = Number.isFinite(magnitude) ? Math.min(6.2, Math.max(2.8, 2.4 + magnitude * 0.55)) : 3.1;
+    const title = String(item.title || kind.replaceAll('-', ' '));
+    let label = title;
+    if (Number.isFinite(magnitude) && kind === 'earthquake') label = `M${fmt(magnitude, 1)}`;
+    else if (kind === 'outbreak') label = 'Outbreak';
+    else if (label.length > 20) label = `${label.slice(0, 19)}…`;
+    const rows = [
+      ['Source', item.source || '–'],
+      ['Category', kind.replaceAll('-', ' ')],
+      ['Time', item.time_utc ? formatUtc(item.time_utc) : '–'],
+      ['Coordinates', `${fmt(lat, 2)}°, ${fmt(lon, 2)}°`],
+    ];
+    if (item.severity) rows.splice(2, 0, ['Severity', String(item.severity)]);
+    if (item.magnitude != null) rows.push(['Magnitude', `M${fmt(item.magnitude, 1)}`]);
+    if (item.depth_km != null) rows.push(['Depth', `${fmt(item.depth_km, 1)} km`]);
+    if (item.intensity_kt != null) rows.push(['Intensity', `${fmt(item.intensity_kt, 0)} kt`]);
+    add(
+      { key: `hazard:${section}:${index}`, kind: 'hazard', lat, lon, color, size, label },
+      {
+        title,
+        kindLabel: `Live hazard · ${kind.replaceAll('-', ' ')}`,
+        badge: 'HAZARD',
+        badgeClass: 'badge badge-warn',
+        rows,
+        view: 'live',
+        viewLabel: 'Open live hazards',
+      }
+    );
+    count += 1;
+  };
+  const quakes = Array.isArray(data.earthquakes) ? data.earthquakes : [];
+  const strong = quakes.filter((item) => Number(item.magnitude) >= 2.5).slice(0, 12);
+  const chosen = strong.length
+    ? strong
+    : [...quakes].sort((a, b) => Number(b.magnitude || 0) - Number(a.magnitude || 0)).slice(0, 5);
+  chosen.forEach((item, index) => push(item, 'earthquakes', index));
+  for (const section of ['natural_events', 'disasters', 'tropical_cyclones', 'outbreaks']) {
+    const items = Array.isArray(data[section]) ? data[section] : [];
+    items.slice(0, 20).forEach((item, index) => push(item, section, index));
+  }
+  return count;
+}
+
+function addConflictOverlays(data, add) {
+  let count = 0;
+  const conflicts = Array.isArray(data.conflicts) ? data.conflicts : [];
+  conflicts.forEach((item, index) => {
+    const lat = overlayCoord(item.latitude);
+    const lon = overlayCoord(item.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const title = String(item.name || item.short_name || 'Conflict');
+    add(
+      {
+        key: `conflict:${index}`,
+        kind: 'conflict',
+        lat,
+        lon,
+        color: item.has_frontline ? '#ff7a90' : '#ff9f6b',
+        ring: Boolean(item.has_frontline),
+        label: title,
+      },
+      {
+        title,
+        kindLabel: 'Verified conflict zone',
+        badge: 'CONFLICT',
+        badgeClass: 'badge badge-danger',
+        rows: [
+          ['Source', item.source || 'GeoConfirmed'],
+          ['Start', item.start_date ? formatUtc(item.start_date) : '–'],
+          ['Coordinates', `${fmt(lat, 2)}°, ${fmt(lon, 2)}°`],
+          ['Frontline', item.has_frontline ? 'yes' : 'no'],
+        ],
+        view: 'live',
+        viewLabel: 'Open conflict feed',
+      }
+    );
+    count += 1;
+  });
+  return count;
+}
+
+function addAircraftOverlays(data, add) {
+  let count = 0;
+  const items = Array.isArray(data.aircraft) ? data.aircraft : [];
+  items.slice(0, 40).forEach((item, index) => {
+    const lat = overlayCoord(item.latitude);
+    const lon = overlayCoord(item.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return;
+    const title = String(item.callsign || item.hex || 'Aircraft');
+    const rows = [
+      ['Registration', item.registration || '–'],
+      ['Type', item.type || '–'],
+      ['Altitude', item.altitude_ft == null ? '–' : `${fmt(item.altitude_ft, 0)} ft`],
+      ['Ground speed', item.ground_speed_kts == null ? '–' : `${fmt(item.ground_speed_kts, 0)} kt`],
+      ['Track', item.track_deg == null ? '–' : `${fmt(item.track_deg, 0)}°`],
+      ['Squawk', item.squawk || '–'],
+      ['Source', 'adsb.lol'],
+    ];
+    if (item.emergency) rows.unshift(['Emergency', String(item.emergency)]);
+    add(
+      {
+        key: `aircraft:${item.hex || index}:${index}`,
+        kind: 'aircraft',
+        lat,
+        lon,
+        color: item.military ? '#ffc857' : '#7fe0a3',
+        label: title,
+        track: Number(item.track_deg) || 0,
+        title,
+      },
+      {
+        title,
+        kindLabel: `Live aircraft · ${item.type || 'unknown type'}${item.military ? ' · military' : ''}`,
+        badge: 'AIRCRAFT',
+        badgeClass: item.military ? 'badge badge-warn' : 'badge badge-ok',
+        rows,
+        view: 'live',
+        viewLabel: 'Open air traffic',
+      }
+    );
+    count += 1;
+  });
+  return count;
+}
+
+function rebuildGlobeOverlays() {
+  const features = new Map();
+  const overlays = [];
+  const errors = [];
+  const stamps = [];
+  let pending = 0;
+  let active = 0;
+  const add = (overlay, feature) => {
+    features.set(overlay.key, { ...feature, key: overlay.key });
+    overlays.push(overlay);
+  };
+  for (const def of GLOBE_LAYER_DEFS) {
+    const checkbox = q(def.id);
+    const countEl = q(def.countId);
+    if (!checkbox || !countEl) continue;
+    if (!checkbox.checked) {
+      countEl.textContent = 'off';
+      countEl.removeAttribute('title');
+      continue;
+    }
+    active += 1;
+    const data = state.globeLive[def.data];
+    const loading = state.globeLiveLoading[def.data];
+    if (!data) {
+      countEl.textContent = loading ? '…' : '–';
+      if (loading) pending += 1;
+      continue;
+    }
+    if (data.error) {
+      countEl.textContent = 'error';
+      countEl.title = data.error;
+      errors.push(`${def.label}: ${data.error}`);
+      continue;
+    }
+    countEl.removeAttribute('title');
+    if (data.fetched_utc) stamps.push(data.fetched_utc);
+    let mapped = 0;
+    if (def.data === 'hazards') mapped = addHazardOverlays(data, add);
+    else if (def.data === 'events') mapped = addConflictOverlays(data, add);
+    else mapped = addAircraftOverlays(data, add);
+    countEl.textContent = String(mapped);
+    countEl.title = `${mapped} plotted from ${def.label.toLowerCase()}`;
+  }
+  state.overlayFeatures = features;
+  if (globe) globe.setOverlays(overlays);
+  if (state.selectedOverlayKey && !features.has(state.selectedOverlayKey)) {
+    state.selectedOverlayKey = null;
+    if (globe) globe.clearOverlaySelection();
+    renderInspector();
+  }
+  const status = q('globe-layers-status');
+  if (!status) return;
+  if (errors.length) {
+    status.textContent = `degraded · ${errors.length} layer${errors.length === 1 ? '' : 's'} unavailable`;
+    status.title = errors.join(' | ');
+    status.classList.add('is-warn');
+  } else if (pending) {
+    status.textContent = 'loading live layers…';
+    status.title = '';
+    status.classList.remove('is-warn');
+  } else {
+    status.classList.remove('is-warn');
+    status.title = '';
+    if (!active) status.textContent = 'live layers off';
+    else if (stamps.length) status.textContent = `updated ${formatUtcPart(stamps.sort()[stamps.length - 1])} UTC`;
+    else status.textContent = 'live layers ready';
+  }
+}
+
+async function loadGlobeLayer(dataKey) {
+  if (state.globeLiveLoading[dataKey]) return;
+  const def = GLOBE_LAYER_DEFS.find((item) => item.data === dataKey);
+  if (!def) return;
+  const existing = state.globeLive[dataKey];
+  if (existing && !existing.error) return;
+  state.globeLiveLoading[dataKey] = true;
+  state.globeLiveLoaded[dataKey] = true;
+  rebuildGlobeOverlays();
+  try {
+    state.globeLive[dataKey] = await api('GET', def.path);
+  } catch (error) {
+    state.globeLive[dataKey] = { error: error.message || String(error) };
+  } finally {
+    state.globeLiveLoading[dataKey] = false;
+    rebuildGlobeOverlays();
+  }
+}
+
+function primeGlobeLayers() {
+  for (const def of GLOBE_LAYER_DEFS) {
+    const checkbox = q(def.id);
+    if (checkbox && checkbox.checked) loadGlobeLayer(def.data);
+  }
+  rebuildGlobeOverlays();
+}
+
+function setupGlobeLayerInputs() {
+  for (const def of GLOBE_LAYER_DEFS) {
+    const checkbox = q(def.id);
+    if (!checkbox) continue;
+    checkbox.addEventListener('change', () => {
+      if (checkbox.checked) loadGlobeLayer(def.data);
+      rebuildGlobeOverlays();
+    });
+  }
+}
+
+function selectOverlay(key) {
+  if (!key || !state.overlayFeatures.has(key)) return;
+  state.selectedOverlayKey = key;
+  state.selectedId = null;
+  if (globe) {
+    globe.setSelected(null);
+    globe.setOverlaySelected(key);
+  }
+  renderInspector();
+  renderCatalog();
 }
 
 /* ── Conjunction screening ───────────────────────────────────────────── */
@@ -1496,6 +1821,29 @@ function paletteItems(query) {
     }
   }
   const needle = query.trim().toLowerCase();
+  if (needle) {
+    const liveMatches = [];
+    for (const feature of state.overlayFeatures.values()) {
+      const haystack = `${feature.title} ${feature.kindLabel}`.toLowerCase();
+      if (!haystack.includes(needle)) continue;
+      const titleLower = feature.title.toLowerCase();
+      const rank = titleLower.startsWith(needle) ? 2 : titleLower.includes(needle) ? 1 : 0;
+      liveMatches.push({ feature, rank });
+    }
+    liveMatches.sort((a, b) => b.rank - a.rank);
+    for (const { feature } of liveMatches) {
+      const shown = feature.title.length > 60 ? `${feature.title.slice(0, 59)}…` : feature.title;
+      items.push({
+        kind: 'Live',
+        label: `${shown} · ${feature.kindLabel}`,
+        run: () => {
+          showView('overview');
+          if (globe) globe.focusOnOverlay(feature.key);
+          selectOverlay(feature.key);
+        },
+      });
+    }
+  }
   return needle ? items.filter((item) => item.label.toLowerCase().includes(needle)) : items;
 }
 
@@ -1539,8 +1887,12 @@ function runPaletteIndex(index) {
 }
 
 function locateObject(id) {
+  state.selectedOverlayKey = null;
   state.selectedId = id;
-  if (globe) globe.focusOn(id);
+  if (globe) {
+    globe.clearOverlaySelection();
+    globe.focusOn(id);
+  }
   renderInspector();
   showView('overview');
   if (state.view === 'overview') renderCatalog();
@@ -1569,6 +1921,10 @@ function showView(name, { replaceHash = false } = {}) {
   if (name === 'conjunctions' && !state.screen && !state.screenBusy && state.catalog) runScreen();
   if (name === 'passes' && !state.passes && !state.passesBusy && state.catalog) predictPasses();
   if (name === 'live' && !state.liveLoaded && !state.liveBusy) loadLiveFeeds();
+  if (name === 'overview' && !state.globeLayersPrimed) {
+    state.globeLayersPrimed = true;
+    primeGlobeLayers();
+  }
 }
 
 function syncFromHash() {
@@ -1597,7 +1953,9 @@ function setupGlobe() {
   }
   globe = createGlobe(canvas, {
     onSelect: (id) => selectObject(id),
+    onOverlay: (key) => selectOverlay(key),
   });
+  setupGlobeLayerInputs();
   q('layer-tracks').addEventListener('change', (event) => globe.setOptions({ tracks: event.target.checked }));
   q('layer-night').addEventListener('change', (event) => globe.setOptions({ night: event.target.checked }));
   q('layer-labels').addEventListener('change', (event) => globe.setOptions({ labels: event.target.checked }));
@@ -1638,6 +1996,15 @@ function setupNav() {
     if (!button || !state.selectedId) return;
     if (button.dataset.inspector === 'globe') globe.focusOn(state.selectedId);
     if (button.dataset.inspector === 'cot') prefillCot();
+  });
+  q('overlay-detail').addEventListener('click', (event) => {
+    const locate = event.target.closest('button[data-overlay-locate]');
+    if (locate && globe) {
+      globe.focusOnOverlay(locate.dataset.overlayLocate);
+      return;
+    }
+    const nav = event.target.closest('button[data-overlay-nav]');
+    if (nav) showView(nav.dataset.overlayNav);
   });
 }
 

@@ -33,7 +33,7 @@ function sunPosition(date) {
   return { lat: dec / DEG, lon };
 }
 
-export function createGlobe(canvas, { onSelect } = {}) {
+export function createGlobe(canvas, { onSelect, onOverlay } = {}) {
   const ctx = canvas.getContext('2d');
   const view = { lon0: 20, lat0: 16, zoom: 1 };
   let objects = [];
@@ -41,6 +41,9 @@ export function createGlobe(canvas, { onSelect } = {}) {
   let tracks = new Map();
   let selectedId = null;
   let hoverId = null;
+  let overlays = [];
+  let selectedOverlayKey = null;
+  let hoverOverlayKey = null;
   let options = { tracks: true, night: true, labels: false, rotate: false };
   let timeMs = Date.now();
   let width = 640;
@@ -242,6 +245,90 @@ export function createGlobe(canvas, { onSelect } = {}) {
     ctx.textBaseline = 'alphabetic';
   }
 
+  function drawOverlays() {
+    for (const overlay of overlays) {
+      const lat = Number(overlay.lat);
+      const lon = Number(overlay.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      const p = project(lat, lon);
+      if (!p.visible) continue;
+      const color = overlay.color || DEFAULT_COLOR;
+      const selected = overlay.key === selectedOverlayKey;
+      const hovered = overlay.key === hoverOverlayKey;
+      if (overlay.kind === 'aircraft') {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((Number(overlay.track) || 0) * DEG);
+        ctx.beginPath();
+        ctx.moveTo(0, -5.4);
+        ctx.lineTo(3.7, 4.4);
+        ctx.lineTo(0, 2.1);
+        ctx.lineTo(-3.7, 4.4);
+        ctx.closePath();
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(6, 12, 22, 0.9)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.restore();
+        if (selected || hovered) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 8.2, 0, Math.PI * 2);
+          ctx.strokeStyle = rgba(color, 0.95);
+          ctx.lineWidth = 1.3;
+          ctx.stroke();
+        }
+      } else if (overlay.kind === 'conflict') {
+        const half = selected || hovered ? 5.7 : 4.4;
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y - half);
+        ctx.lineTo(p.x + half, p.y);
+        ctx.lineTo(p.x, p.y + half);
+        ctx.lineTo(p.x - half, p.y);
+        ctx.closePath();
+        ctx.fillStyle = rgba(color, overlay.ring ? 0.9 : 0.56);
+        ctx.fill();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+        if (overlay.ring) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, half + 3.4, 0, Math.PI * 2);
+          ctx.strokeStyle = rgba(color, 0.45);
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+      } else {
+        const radius = Number(overlay.size) || (selected || hovered ? 5 : 3.4);
+        const glowRadius = selected ? 12.5 : hovered ? 9.5 : 6.4;
+        const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, glowRadius);
+        glow.addColorStop(0, rgba(color, selected ? 0.46 : 0.28));
+        glow.addColorStop(1, rgba(color, 0));
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, glowRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(6, 12, 22, 0.9)';
+        ctx.stroke();
+        if (selected || hovered) {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, radius + 4.4, 0, Math.PI * 2);
+          ctx.strokeStyle = rgba(color, 0.9);
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+      }
+      if (selected || hovered) {
+        drawLabel(String(overlay.label || overlay.title || 'Feature'), p.x, p.y, color, selected || hovered);
+      }
+    }
+  }
+
   function drawMarkers() {
     for (const obj of objects) {
       const pos = positions.get(obj.id);
@@ -325,6 +412,7 @@ export function createGlobe(canvas, { onSelect } = {}) {
     ctx.stroke();
 
     drawTracks();
+    drawOverlays();
     drawMarkers();
 
     let visible = 0;
@@ -332,15 +420,41 @@ export function createGlobe(canvas, { onSelect } = {}) {
       const pos = positions.get(obj.id);
       if (pos && project(pos.lat, pos.lon).visible) visible += 1;
     }
+    let visibleFeatures = 0;
+    for (const overlay of overlays) {
+      const lat = Number(overlay.lat);
+      const lon = Number(overlay.lon);
+      if (Number.isFinite(lat) && Number.isFinite(lon) && project(lat, lon).visible) visibleFeatures += 1;
+    }
     const selected = objects.find((item) => item.id === selectedId);
     canvas.setAttribute(
       'aria-label',
       `Orthographic globe: ${visible} of ${objects.length} objects on the visible hemisphere` +
+        (visibleFeatures ? `; ${visibleFeatures} live features on the visible hemisphere` : '') +
         (selected ? `; selected ${selected.name}` : '')
     );
   }
 
-  function pick(x, y) {
+  function pickOverlay(x, y) {
+    let best = null;
+    let bestDistance = 13;
+    for (const overlay of overlays) {
+      const lat = Number(overlay.lat);
+      const lon = Number(overlay.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+      const p = project(lat, lon);
+      if (!p.visible) continue;
+      const distance = Math.hypot(p.x - x, p.y - y);
+      const limit = overlay.kind === 'aircraft' ? 9.5 : 13;
+      if (distance < limit && distance < bestDistance) {
+        bestDistance = distance;
+        best = overlay;
+      }
+    }
+    return best;
+  }
+
+  function pickObject(x, y) {
     let best = null;
     let bestDistance = 16;
     for (const obj of objects) {
@@ -405,10 +519,14 @@ export function createGlobe(canvas, { onSelect } = {}) {
       draw();
       return;
     }
-    const hit = pick(point.x, point.y);
-    if (hit !== hoverId) {
+    const overlayHit = pickOverlay(point.x, point.y);
+    const hit = overlayHit ? null : pickObject(point.x, point.y);
+    const nextKey = overlayHit ? `feature:${overlayHit.key}` : hit;
+    const previousKey = hoverOverlayKey ? `feature:${hoverOverlayKey}` : hoverId;
+    if (nextKey !== previousKey) {
       hoverId = hit;
-      canvas.style.cursor = hit ? 'pointer' : 'grab';
+      hoverOverlayKey = overlayHit ? overlayHit.key : null;
+      canvas.style.cursor = nextKey ? 'pointer' : 'grab';
       draw();
     }
   }
@@ -419,8 +537,15 @@ export function createGlobe(canvas, { onSelect } = {}) {
     canvas.classList.remove('dragging');
     if (moved < 5) {
       const point = pointForEvent(event);
-      const hit = pick(point.x, point.y);
-      if (typeof onSelect === 'function') onSelect(hit);
+      const overlay = pickOverlay(point.x, point.y);
+      if (overlay) {
+        selectedOverlayKey = overlay.key;
+        selectedId = null;
+        draw();
+        if (typeof onOverlay === 'function') onOverlay(overlay.key);
+        return;
+      }
+      if (typeof onSelect === 'function') onSelect(pickObject(point.x, point.y));
     }
   }
 
@@ -442,8 +567,13 @@ export function createGlobe(canvas, { onSelect } = {}) {
       view.lon0 = 20;
       view.lat0 = 16;
       view.zoom = 1;
-    } else if ((key === 'Enter' || key === ' ') && hoverId) {
-      if (typeof onSelect === 'function') onSelect(hoverId);
+    } else if ((key === 'Enter' || key === ' ') && (hoverOverlayKey || hoverId)) {
+      if (hoverOverlayKey) {
+        selectedOverlayKey = hoverOverlayKey;
+        selectedId = null;
+        draw();
+        if (typeof onOverlay === 'function') onOverlay(hoverOverlayKey);
+      } else if (typeof onSelect === 'function') onSelect(hoverId);
     } else handled = false;
     if (handled) {
       event.preventDefault();
@@ -506,6 +636,35 @@ export function createGlobe(canvas, { onSelect } = {}) {
     },
     setSelected(id) {
       selectedId = id;
+      if (selectedOverlayKey && id != null) selectedOverlayKey = null;
+      draw();
+    },
+    setOverlays(nextOverlays) {
+      overlays = Array.isArray(nextOverlays) ? nextOverlays : [];
+      if (selectedOverlayKey && !overlays.some((item) => item.key === selectedOverlayKey)) selectedOverlayKey = null;
+      if (hoverOverlayKey && !overlays.some((item) => item.key === hoverOverlayKey)) hoverOverlayKey = null;
+      draw();
+    },
+    setOverlaySelected(key) {
+      selectedOverlayKey = key || null;
+      if (selectedOverlayKey) selectedId = null;
+      draw();
+    },
+    clearOverlaySelection() {
+      selectedOverlayKey = null;
+      hoverOverlayKey = null;
+      draw();
+    },
+    focusOnOverlay(key) {
+      const overlay = overlays.find((item) => item.key === key);
+      if (overlay) {
+        const lat = Number(overlay.lat);
+        const lon = Number(overlay.lon);
+        if (Number.isFinite(lat) && Number.isFinite(lon)) {
+          view.lon0 = lon;
+          view.lat0 = clamp(lat * 0.6, -60, 60);
+        }
+      }
       draw();
     },
     focusOn(id) {
