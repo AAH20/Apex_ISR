@@ -35,7 +35,9 @@ GROWTH_MEASURES: tuple[GrowthMeasure, ...] = (
         ),
         formula=(
             "parallel_at - first_started_at; report the median and nearest-rank p25/p75 "
-            "over customers that reached parallel contracts. share_reached = reached / all customers."
+            "over customers that reached parallel contracts. share_reached = reached / all customers. "
+            "Adoption milestones report the share of all customers reaching parallel within "
+            "30, 60, 90, 180 and 365 days."
         ),
         edge_case=(
             "Windows are half-open [started_at, ended_at): a new contract starting exactly "

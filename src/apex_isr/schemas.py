@@ -135,6 +135,16 @@ class ContractSpanIn(BaseModel):
     )
 
 
+class BuyerMatchIn(BaseModel):
+    """Request to rank ideal-customer profiles by selected buyer signals."""
+
+    signals: list[str] = Field(
+        default_factory=list,
+        max_length=20,
+        description="Buyer signal ids from GET /v1/buyers",
+    )
+
+
 class GrowthAnalyzeIn(BaseModel):
     """Request for time-to-parallel-contracts and growth-rate metrics."""
 

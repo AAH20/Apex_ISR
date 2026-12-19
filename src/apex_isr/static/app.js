@@ -122,6 +122,9 @@ const state = {
   buyersLoaded: false,
   buyersBusy: false,
   buyers: null,
+  buyerSignals: [],
+  buyerMatchBusy: false,
+  buyerMatchToken: 0,
   growthBusy: false,
   growthUsingIllustrative: true,
   growthInitialized: false,
@@ -2582,7 +2585,7 @@ function lockOrDefaults(value, digits = 1) {
 function renderICPProfiles(data) {
   const grid = q('icp-grid');
   if (!grid) return;
-  const priorityLabels = { primary: 'Primary wedge', secondary: 'Secondary', community: 'Community' };
+  const priorityLabels = { primary: 'Primary wedge', secondary: 'Secondary wedge', community: 'Community' };
   // Every interpolated value passes through escapeHtml; no raw registry HTML is inserted.
   grid.innerHTML = data.icps
     .map((icp) => {
@@ -2598,7 +2601,7 @@ function renderICPProfiles(data) {
       return (
         `<article class="icp-card${icp.priority === 'primary' ? ' is-primary' : ''}" data-icp-id="${escapeHtml(icp.id)}">` +
         `<div class="icp-head"><h3 class="icp-name">${escapeHtml(icp.name)}</h3>` +
-        `<div class="icp-badges"><span class="${priorityClass}">${escapeHtml(priorityLabels[icp.priority] || priority)}</span>${parallelBadge}</div></div>` +
+        `<div class="icp-badges"><span class="badge icp-best-badge" hidden>Best fit</span><span class="${priorityClass}">${escapeHtml(priorityLabels[icp.priority] || priority)}</span>${parallelBadge}<span class="badge icp-match-badge" hidden></span></div></div>` +
         `<p class="icp-who">${escapeHtml(icp.who)}</p>` +
         `<dl class="icp-facts">` +
         `<div class="icp-row"><dt>Job</dt><dd>${escapeHtml(icp.job)}</dd></div>` +
@@ -2620,6 +2623,126 @@ function renderICPProfiles(data) {
     .join('');
   const count = q('icp-count');
   if (count) count.textContent = `${data.icps.length} profiles · primary wedge first`;
+}
+
+function renderBuyerSignals(signals) {
+  const node = q('buyer-signals');
+  if (!node) return;
+  // Signal ids and labels come from the API registry; every value is escaped.
+  node.innerHTML = (signals || [])
+    .map(
+      (signal) =>
+        `<button class="signal-chip" type="button" data-signal-id="${escapeHtml(signal.id)}" aria-pressed="false" title="${escapeHtml(signal.detail || '')}">${escapeHtml(signal.label)}</button>`
+    )
+    .join('');
+}
+
+function applyBuyerMatch(result) {
+  const grid = q('icp-grid');
+  const cards = grid ? Array.from(grid.querySelectorAll('.icp-card')) : [];
+  const matches = (result && result.matches) || [];
+  const byId = new Map(matches.map((match) => [match.profile_id, match]));
+  const selectedCount = (result && result.selected_signals ? result.selected_signals.length : 0);
+  const bestId = result ? result.best_profile_id : null;
+  const signalLabels = new Map(
+    ((state.buyers && state.buyers.signals) || []).map((signal) => [signal.id, signal.label])
+  );
+  let matchedProfiles = 0;
+  let best = null;
+  for (const card of cards) {
+    const id = card.dataset.icpId;
+    const match = byId.get(id);
+    const badge = card.querySelector('.icp-match-badge');
+    const bestBadge = card.querySelector('.icp-best-badge');
+    const count = match ? Number(match.matched_count) : 0;
+    if (count > 0) matchedProfiles += 1;
+    card.classList.toggle('is-best', id === bestId);
+    if (bestBadge) bestBadge.hidden = id !== bestId;
+    if (badge) {
+      badge.hidden = count === 0;
+      badge.textContent = count > 0 ? `${count}/${selectedCount} signals` : '';
+      badge.title =
+        count > 0 && match && Array.isArray(match.matched)
+          ? `Matched: ${match.matched.map((signalId) => signalLabels.get(signalId) || signalId).join(', ')}`
+          : '';
+    }
+    if (id === bestId && state.buyers) best = (state.buyers.icps || []).find((icp) => icp.id === id);
+  }
+  if (grid) {
+    const orderedIds = selectedCount
+      ? matches.map((match) => match.profile_id)
+      : ((state.buyers && state.buyers.icps) || []).map((icp) => icp.id);
+    const byCard = new Map(cards.map((card) => [card.dataset.icpId, card]));
+    for (const id of orderedIds) {
+      const card = byCard.get(id);
+      if (card) grid.appendChild(card);
+    }
+  }
+  const summary = q('fit-summary');
+  const count = q('icp-count');
+  if (count && state.buyers) {
+    count.textContent = selectedCount
+      ? `${state.buyers.icps.length} profiles · ranked by buyer fit`
+      : `${state.buyers.icps.length} profiles · primary wedge first`;
+  }
+  if (!summary) return;
+  if (!selectedCount) {
+    summary.textContent = 'Select one or more buyer signals to rank the profiles.';
+  } else if (best) {
+    const profileWord = matchedProfiles === 1 ? 'profile' : 'profiles';
+    const verb = matchedProfiles === 1 ? 'matches' : 'match';
+    summary.textContent = `Best fit: ${best.name} · ${matchedProfiles} of ${cards.length} ${profileWord} ${verb} at least one signal`;
+  } else {
+    summary.textContent = 'No profile matches the selected signals.';
+  }
+}
+
+async function runBuyerMatch() {
+  const summary = q('fit-summary');
+  const token = ++state.buyerMatchToken;
+  const selected = state.buyerSignals.slice();
+  if (!selected.length) {
+    applyBuyerMatch({ matches: [], selected_signals: [], best_profile_id: null });
+    const clear = q('fit-clear');
+    if (clear) clear.hidden = true;
+    return;
+  }
+  state.buyerMatchBusy = true;
+  if (summary) summary.textContent = 'Ranking profiles…';
+  try {
+    const result = await api('POST', '/v1/buyers/match', { signals: selected });
+    if (token !== state.buyerMatchToken) return;
+    applyBuyerMatch(result);
+  } catch (error) {
+    if (token !== state.buyerMatchToken) return;
+    if (summary) summary.textContent = `Could not rank profiles: ${error.message}`;
+    toast(`Buyer match failed: ${error.message}`, true);
+  } finally {
+    if (token === state.buyerMatchToken) state.buyerMatchBusy = false;
+  }
+}
+
+function toggleBuyerSignal(signalId) {
+  const index = state.buyerSignals.indexOf(signalId);
+  if (index >= 0) state.buyerSignals.splice(index, 1);
+  else state.buyerSignals.push(signalId);
+  document.querySelectorAll('#buyer-signals .signal-chip').forEach((chip) => {
+    chip.setAttribute('aria-pressed', state.buyerSignals.includes(chip.dataset.signalId) ? 'true' : 'false');
+  });
+  const clear = q('fit-clear');
+  if (clear) clear.hidden = state.buyerSignals.length === 0;
+  runBuyerMatch();
+}
+
+function clearBuyerSignals() {
+  state.buyerSignals = [];
+  document.querySelectorAll('#buyer-signals .signal-chip').forEach((chip) => {
+    chip.setAttribute('aria-pressed', 'false');
+  });
+  const clear = q('fit-clear');
+  if (clear) clear.hidden = true;
+  state.buyerMatchToken += 1;
+  applyBuyerMatch({ matches: [], selected_signals: [], best_profile_id: null });
 }
 
 function renderGrowthMeasures(measures) {
@@ -2672,6 +2795,31 @@ function renderContractGrowth(contract) {
         `<div class="rate-row"><span class="rate-period">${escapeHtml(formatPeriodLabel(point.period_start, contract.period))}</span>` +
         `<span class="rate-count">${escapeHtml(point.contracts_started)} starts</span>` +
         `<span class="rate-value ${cls}">${escapeHtml(label)}</span></div>`
+      );
+    })
+    .join('');
+}
+
+function renderParallelCurve(parallel) {
+  const list = q('growth-curve-list');
+  const sub = q('growth-curve-sub');
+  if (!list || !sub) return;
+  const milestones = parallel.milestones || [];
+  const customers = Number(parallel.customers) || 0;
+  sub.textContent = customers ? `${customers} customer${customers === 1 ? '' : 's'} in the denominator` : 'no customers';
+  if (!milestones.length) {
+    list.innerHTML = '<p class="empty">Add at least one contract span to see adoption milestones.</p>';
+    return;
+  }
+  list.innerHTML = milestones
+    .map((milestone) => {
+      const share = milestone.share === null || milestone.share === undefined ? null : Number(milestone.share);
+      const width = share === null ? 0 : Math.max(0, Math.min(100, share * 100));
+      const value = share === null ? '–' : `${(share * 100).toFixed(1)}% (${milestone.customers}/${customers})`;
+      return (
+        `<div class="curve-row"><span class="curve-label">≤ ${escapeHtml(milestone.days)} d</span>` +
+        `<span class="curve-track" aria-hidden="true"><span class="curve-fill" style="width: ${width}%"></span></span>` +
+        `<span class="curve-value">${escapeHtml(value)}</span></div>`
       );
     })
     .join('');
@@ -2763,6 +2911,7 @@ function renderGrowthResult(result) {
     }
   }
   renderContractGrowth(result.contract_growth);
+  renderParallelCurve(parallel);
 }
 
 function resetGrowthForm(run = true) {
@@ -2856,6 +3005,7 @@ async function loadBuyers() {
     state.buyers = data;
     state.buyersLoaded = true;
     renderICPProfiles(data);
+    renderBuyerSignals(data.signals || []);
     renderGrowthMeasures(data.measures);
     if (!state.growthInitialized) {
       state.growthInitialized = true;
@@ -2877,6 +3027,15 @@ async function loadBuyers() {
 function setupBuyers() {
   const form = q('growth-form');
   if (!form) return;
+  const signalBox = q('buyer-signals');
+  if (signalBox) {
+    signalBox.addEventListener('click', (event) => {
+      const chip = event.target.closest('button[data-signal-id]');
+      if (chip) toggleBuyerSignal(chip.dataset.signalId);
+    });
+  }
+  const clear = q('fit-clear');
+  if (clear) clear.addEventListener('click', clearBuyerSignals);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     runGrowthScenario();

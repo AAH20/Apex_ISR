@@ -4,7 +4,15 @@ The registries in this package are the single source of truth for the
 "Who it's for" console view and /v1/buyers + /v1/growth/analyze.
 """
 
-from .icp import ICPS, ICPProfile, get_icp
+from .icp import (
+    BUYER_SIGNALS,
+    ICPS,
+    BuyerSignal,
+    ICPMatch,
+    ICPProfile,
+    get_icp,
+    match_profiles,
+)
 from .measures import GROWTH_MEASURES, GrowthMeasure, get_measure
 from .metrics import (
     ContractSpan,
@@ -14,6 +22,7 @@ from .metrics import (
     GrowthReport,
     ParallelContractsReport,
     ParallelCustomer,
+    ParallelMilestone,
     annualise,
     compound_growth_rate,
     contract_start_growth,
@@ -23,17 +32,21 @@ from .metrics import (
 )
 
 __all__ = [
+    "BUYER_SIGNALS",
     "GROWTH_MEASURES",
     "ICPS",
+    "BuyerSignal",
     "ContractSpan",
     "ContractStartPoint",
     "ContractStartSeries",
     "ContractViolation",
     "GrowthMeasure",
     "GrowthReport",
+    "ICPMatch",
     "ICPProfile",
     "ParallelContractsReport",
     "ParallelCustomer",
+    "ParallelMilestone",
     "annualise",
     "compound_growth_rate",
     "contract_start_growth",
@@ -41,5 +54,6 @@ __all__ = [
     "get_measure",
     "growth_rates",
     "growth_report",
+    "match_profiles",
     "time_to_parallel_contracts",
 ]

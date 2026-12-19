@@ -47,6 +47,15 @@ class ParallelCustomer:
 
 
 @dataclass(frozen=True)
+class ParallelMilestone:
+    """Share of all customers reaching parallel contracts within N days."""
+
+    days: int
+    customers: int
+    share: Decimal | None
+
+
+@dataclass(frozen=True)
 class ParallelContractsReport:
     """Portfolio summary of time-to-parallel-contracts."""
 
@@ -57,6 +66,7 @@ class ParallelContractsReport:
     p25_days: Decimal | None
     p75_days: Decimal | None
     entries: tuple[ParallelCustomer, ...]
+    milestones: tuple[ParallelMilestone, ...]
 
 
 @dataclass(frozen=True)
@@ -172,6 +182,19 @@ def time_to_parallel_contracts(
     customers = len(grouped)
     reached = len(reaching_days)
     ordered_days = sorted(reaching_days)
+    milestones = tuple(
+        ParallelMilestone(
+            days=days,
+            customers=sum(1 for value in reaching_days if value <= Decimal(days)),
+            share=(
+                Decimal(sum(1 for value in reaching_days if value <= Decimal(days)))
+                / Decimal(customers)
+                if customers
+                else None
+            ),
+        )
+        for days in _PARALLEL_MILESTONES
+    )
     return ParallelContractsReport(
         customers=customers,
         reached=reached,
@@ -180,11 +203,13 @@ def time_to_parallel_contracts(
         p25_days=_nearest_rank(ordered_days, Decimal("0.25")),
         p75_days=_nearest_rank(ordered_days, Decimal("0.75")),
         entries=tuple(entries),
+        milestones=milestones,
     )
 
 
 _PERIODS_PER_YEAR = {"month": 12, "quarter": 4, "year": 1}
 _MAX_START_PERIODS = 480
+_PARALLEL_MILESTONES = (30, 60, 90, 180, 365)
 
 
 def _floor_period(value: datetime, period: str) -> datetime:

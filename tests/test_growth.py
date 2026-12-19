@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 
 from apex_isr.api import app
 from apex_isr.growth import (
+    BUYER_SIGNALS,
     GROWTH_MEASURES,
     ICPS,
     ContractSpan,
@@ -22,6 +23,7 @@ from apex_isr.growth import (
     get_measure,
     growth_rates,
     growth_report,
+    match_profiles,
     time_to_parallel_contracts,
 )
 
@@ -77,6 +79,52 @@ class TestICPRegistry:
         assert get_icp("ssa-cells") == ICPS[0]
         assert get_icp("not-a-real-profile") is None
 
+    def test_fit_signals_reference_the_signal_registry(self):
+        signal_ids = {signal.id for signal in BUYER_SIGNALS}
+        assert len(signal_ids) == len(BUYER_SIGNALS) >= 5
+        for icp in ICPS:
+            assert isinstance(icp.fit_signals, tuple) and len(icp.fit_signals) >= 2
+            assert len(set(icp.fit_signals)) == len(icp.fit_signals)
+            assert set(icp.fit_signals) <= signal_ids
+
+
+class TestBuyerMatch:
+    def test_every_signal_has_label_and_detail(self):
+        for signal in BUYER_SIGNALS:
+            assert re.fullmatch(r"[a-z0-9-]+", signal.id)
+            assert signal.label and signal.detail
+
+    def test_empty_selection_returns_declared_profiles_without_ranking(self):
+        matches = match_profiles([])
+        assert [match.profile_id for match in matches] == [icp.id for icp in ICPS]
+        assert all(match.matched_count == 0 and match.coverage is None for match in matches)
+
+    def test_selection_ranks_by_matched_signal_count_then_priority(self):
+        matches = match_profiles(["offline", "standards"])
+        assert [match.profile_id for match in matches] == [
+            "ssa-cells",
+            "fusion-integrators",
+            "research-labs",
+            "site-risk",
+        ]
+        assert matches[0].matched == ("offline", "standards")
+        assert matches[0].coverage == Decimal(1)
+        assert matches[2].matched == ("offline",)
+        assert matches[2].coverage == Decimal("0.5")
+        assert matches[3].matched_count == 0
+        assert matches[3].coverage == Decimal(0)
+
+    def test_single_signal_picks_the_site_risk_profile(self):
+        matches = match_profiles(["live-feeds"])
+        assert matches[0].profile_id == "site-risk"
+        assert matches[0].matched_count == 1
+
+    def test_duplicate_and_unknown_signals(self):
+        deduped = match_profiles(["offline", "offline"])
+        assert deduped[0].matched == ("offline",)
+        with pytest.raises(ValueError):
+            match_profiles(["nope"])
+
 
 class TestGrowthMeasures:
     def test_two_measures_with_stable_ids(self):
@@ -108,6 +156,8 @@ class TestParallelContractMetrics:
         assert report.p25_days is None
         assert report.p75_days is None
         assert report.entries == ()
+        assert [milestone.days for milestone in report.milestones] == [30, 60, 90, 180, 365]
+        assert all(milestone.share is None for milestone in report.milestones)
 
     def test_single_contract_never_reaches_parallel(self):
         spans = [ContractSpan("alpha", "c1", _dt(1), None)]
@@ -142,6 +192,13 @@ class TestParallelContractMetrics:
         assert report.median_days == Decimal(24)
         assert report.p25_days == Decimal(17)
         assert report.p75_days == Decimal(31)
+        # 17 reaches within 30 days; 31 only after 60; 3 customers in denominator
+        by_day = {milestone.days: milestone for milestone in report.milestones}
+        assert by_day[30].customers == 1
+        assert by_day[30].share == Decimal(1) / Decimal(3)
+        assert by_day[60].customers == 2
+        assert by_day[60].share == Decimal(2) / Decimal(3)
+        assert by_day[365].customers == 2
 
     def test_open_ended_contract_is_active_until_as_of(self):
         spans = [
@@ -352,6 +409,22 @@ class TestGrowthApi:
         assert all("→" in item for item in first["evaluation"])
         assert len(first["expansion_playbook"]) >= 2
         assert first["disqualifier"].startswith("Not for")
+        assert [signal["id"] for signal in body["signals"]] == [signal.id for signal in BUYER_SIGNALS]
+        assert isinstance(first["fit_signals"], list) and len(first["fit_signals"]) >= 2
+
+    def test_buyer_match_endpoint_ranks_profiles(self, client):
+        response = client.post("/v1/buyers/match", json={"signals": ["live-feeds"]})
+        assert response.status_code == 200
+        body = response.json()
+        assert body["best_profile_id"] == "site-risk"
+        assert body["matches"][0]["profile_id"] == "site-risk"
+        assert body["matches"][0]["matched"] == ["live-feeds"]
+        assert body["matches"][0]["matched_count"] == 1
+        assert body["matches"][0]["coverage"] == pytest.approx(1.0)
+
+    def test_buyer_match_endpoint_rejects_unknown_signal(self, client):
+        response = client.post("/v1/buyers/match", json={"signals": ["not-a-signal"]})
+        assert response.status_code == 422
 
     def test_growth_analyze_illustrative_scenario(self, client):
         payload = {
@@ -370,6 +443,14 @@ class TestGrowthApi:
         assert parallel["median_days"] == pytest.approx(106)
         assert parallel["p25_days"] == pytest.approx(62)
         assert parallel["p75_days"] == pytest.approx(153)
+        milestones = {item["days"]: item for item in parallel["milestones"]}
+        assert list(milestones) == [30, 60, 90, 180, 365]
+        assert milestones[30]["customers"] == 0
+        assert milestones[90]["customers"] == 1
+        assert milestones[90]["share"] == pytest.approx(0.25)
+        assert milestones[180]["customers"] == 3
+        assert milestones[180]["share"] == pytest.approx(0.75)
+        assert milestones[365]["share"] == pytest.approx(0.75)
         growth = body["growth"]
         assert growth["rates"][0] == pytest.approx(0.5)
         assert growth["rates"][2] == pytest.approx((22 - 14) / 14)

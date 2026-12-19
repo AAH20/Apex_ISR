@@ -22,6 +22,7 @@ from . import __version__, service
 from .landing import render_index
 from .live import LiveFeedError
 from .schemas import (
+    BuyerMatchIn,
     ConjunctionIn,
     CoTIn,
     GrowthAnalyzeIn,
@@ -86,8 +87,14 @@ def info() -> dict[str, Any]:
 
 @app.get("/v1/buyers")
 def buyers() -> dict[str, Any]:
-    """Ideal customer profiles and the definitions of the growth measures."""
+    """Ideal customer profiles, buyer signals and growth-measure definitions."""
     return service.get_buyers()
+
+
+@app.post("/v1/buyers/match")
+def buyers_match(payload: BuyerMatchIn) -> dict[str, Any]:
+    """Rank ideal customer profiles against selected buyer signals."""
+    return _run(service.match_buyers, payload.signals)
 
 
 @app.post("/v1/growth/analyze")

@@ -2330,6 +2330,130 @@ dialog.shortcuts::backdrop {
   gap: 14px;
 }
 
+.buyer-fit {
+  margin-bottom: 14px;
+  padding: 11px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(92, 200, 255, 0.035);
+}
+
+.buyer-fit-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
+
+.buyer-fit-title {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.fit-summary {
+  flex: 1 1 240px;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.signal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.signal-chip {
+  padding: 5px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(15, 23, 38, 0.5);
+  color: var(--text-2);
+  cursor: pointer;
+  font: inherit;
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.signal-chip:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.signal-chip[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: rgba(92, 200, 255, 0.12);
+  color: var(--accent);
+}
+
+.signal-chip[aria-pressed="true"]::before {
+  content: "✓ ";
+}
+
+.icp-card.is-best {
+  border-color: rgba(92, 200, 255, 0.72);
+  box-shadow: 0 0 0 1px rgba(92, 200, 255, 0.22);
+}
+
+.icp-match-badge {
+  border-color: rgba(92, 200, 255, 0.45);
+  color: var(--accent);
+}
+
+.icp-best-badge {
+  border-color: var(--accent);
+  background: rgba(92, 200, 255, 0.14);
+  color: var(--accent);
+}
+
+.curve-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.curve-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 104px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.curve-row:last-child {
+  border-bottom: 0;
+}
+
+.curve-label {
+  color: var(--muted);
+}
+
+.curve-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.curve-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.curve-value {
+  color: var(--text-2);
+  text-align: right;
+}
+
 .icp-card {
   display: flex;
   flex-direction: column;
@@ -2676,6 +2800,11 @@ dialog.shortcuts::backdrop {
   .growth-spans {
     min-height: 210px;
     font-size: 10.5px;
+  }
+
+  .curve-row {
+    grid-template-columns: 56px minmax(0, 1fr) auto;
+    gap: 6px;
   }
 }
 

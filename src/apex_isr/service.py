@@ -40,11 +40,13 @@ from isr.threat import AlertGenerator, ThreatAssessor
 
 from . import __version__, live
 from .growth import (
+    BUYER_SIGNALS,
     GROWTH_MEASURES,
     ICPS,
     ContractSpan,
     contract_start_growth,
     growth_report,
+    match_profiles,
     time_to_parallel_contracts,
 )
 
@@ -61,6 +63,7 @@ __all__ = [
     "live_catalog",
     "live_events",
     "live_hazards",
+    "match_buyers",
     "parse_tle",
     "passes",
     "propagate",
@@ -140,8 +143,9 @@ def get_info() -> dict[str, Any]:
                 "GeoConfirmed + GDELT (+ optional UCDP), USGS + NASA EONET + GDACS + NOAA NHC + WHO"
             ),
             (
-                "Buyer-fit registry (ideal customer profiles) and contract-growth metrics "
-                "(time to parallel contracts, manual or span-derived period/compound growth rates)"
+                "Buyer-fit registry (ideal customer profiles, buyer-signal ranking) and "
+                "contract-growth metrics (time to parallel contracts, adoption milestones, "
+                "manual or span-derived period/compound growth rates)"
             ),
         ],
         "accuracy": {
@@ -180,8 +184,13 @@ def get_buyers() -> dict[str, Any]:
                 "evaluation": list(profile.evaluation),
                 "expansion_playbook": list(profile.expansion_playbook),
                 "disqualifier": profile.disqualifier,
+                "fit_signals": list(profile.fit_signals),
             }
             for profile in ICPS
+        ],
+        "signals": [
+            {"id": signal.id, "label": signal.label, "detail": signal.detail}
+            for signal in BUYER_SIGNALS
         ],
         "measures": [
             {
@@ -193,6 +202,26 @@ def get_buyers() -> dict[str, Any]:
                 "edge_case": measure.edge_case,
             }
             for measure in GROWTH_MEASURES
+        ],
+    }
+
+
+def match_buyers(signals: list[str]) -> dict[str, Any]:
+    """Rank ideal-customer profiles against selected buyer signals."""
+    matches = match_profiles(signals)
+    return {
+        "selected_signals": list(dict.fromkeys(signals)),
+        "best_profile_id": (
+            matches[0].profile_id if signals and matches and matches[0].matched_count else None
+        ),
+        "matches": [
+            {
+                "profile_id": match.profile_id,
+                "matched": list(match.matched),
+                "matched_count": match.matched_count,
+                "coverage": _optional_float(match.coverage),
+            }
+            for match in matches
         ],
     }
 
@@ -273,6 +302,14 @@ def analyze_growth(
             "median_days": _optional_float(parallel.median_days),
             "p25_days": _optional_float(parallel.p25_days),
             "p75_days": _optional_float(parallel.p75_days),
+            "milestones": [
+                {
+                    "days": milestone.days,
+                    "customers": milestone.customers,
+                    "share": _optional_float(milestone.share),
+                }
+                for milestone in parallel.milestones
+            ],
             "entries": [
                 {
                     "customer_id": entry.customer_id,

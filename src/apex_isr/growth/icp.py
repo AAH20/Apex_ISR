@@ -8,8 +8,60 @@ contracts, revenue or adoption claims are stored here.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 
 _BUYER_FIELDS = ("who", "job", "pain", "first_value", "entry", "disqualifier")
+_PRIORITY_ORDER = {"primary": 0, "secondary": 1, "community": 2}
+
+
+@dataclass(frozen=True)
+class BuyerSignal:
+    """A buyer need used to rank the ideal-customer profiles."""
+
+    id: str
+    label: str
+    detail: str
+
+    def __post_init__(self) -> None:
+        for field_name in ("id", "label", "detail"):
+            value = getattr(self, field_name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"buyer signal requires {field_name}")
+
+
+BUYER_SIGNALS: tuple[BuyerSignal, ...] = (
+    BuyerSignal(
+        id="offline",
+        label="Offline or air-gapped analysis",
+        detail="Run the console and APIs locally without external calls; live feeds remain optional.",
+    ),
+    BuyerSignal(
+        id="standards",
+        label="Standards-shaped output",
+        detail="Need CDM data, CCSDS-style messages or CoT v2.0 XML for TAK-family clients.",
+    ),
+    BuyerSignal(
+        id="embed",
+        label="Embed in an existing stack",
+        detail="Integrate through the HTTP API, Python library, CLI or MCP stdio server.",
+    ),
+    BuyerSignal(
+        id="live-feeds",
+        label="Live public feeds",
+        detail="Pull hazards, conflict zones or nearby air traffic around coordinates.",
+    ),
+    BuyerSignal(
+        id="multi-site",
+        label="Multiple sites or concurrent missions",
+        detail="Reuse one deployment across sites, workstreams or screening missions.",
+    ),
+    BuyerSignal(
+        id="research",
+        label="Research and reproducibility",
+        detail="Teach, reproduce or extend the analysis with bundled data and deterministic tests.",
+    ),
+)
+_SIGNAL_IDS = frozenset(signal.id for signal in BUYER_SIGNALS)
 
 
 @dataclass(frozen=True)
@@ -30,11 +82,12 @@ class ICPProfile:
     evaluation: tuple[str, ...]
     expansion_playbook: tuple[str, ...]
     disqualifier: str
+    fit_signals: tuple[str, ...]
 
     def __post_init__(self) -> None:
         if not self.id or not self.name:
             raise ValueError("ICP profile requires an id and name")
-        if self.priority not in {"primary", "secondary", "community"}:
+        if self.priority not in _PRIORITY_ORDER:
             raise ValueError(f"unknown ICP priority: {self.priority!r}")
         for field_name in _BUYER_FIELDS:
             value = getattr(self, field_name)
@@ -60,6 +113,12 @@ class ICPProfile:
             raise ValueError(
                 f"ICP profile {self.id} evaluation items must pair question → evidence"
             )
+        if not isinstance(self.fit_signals, tuple) or len(self.fit_signals) < 2:
+            raise ValueError(f"ICP profile {self.id} requires at least two fit signals")
+        if len(set(self.fit_signals)) != len(self.fit_signals):
+            raise ValueError(f"ICP profile {self.id} has duplicate fit signals")
+        if not set(self.fit_signals) <= _SIGNAL_IDS:
+            raise ValueError(f"ICP profile {self.id} references an unknown fit signal")
 
 
 ICPS: tuple[ICPProfile, ...] = (
@@ -115,6 +174,7 @@ ICPS: tuple[ICPProfile, ...] = (
             "Not for classified networks, operational targeting, sensor tasking or covert collection. "
             "The repository works with public element sets and unclassified data only."
         ),
+        fit_signals=("offline", "standards", "multi-site"),
     ),
     ICPProfile(
         id="fusion-integrators",
@@ -167,6 +227,7 @@ ICPS: tuple[ICPProfile, ...] = (
             "Not for classified networks, operational command-and-control tasking, targeting or covert collection. "
             "Integration work stays on unclassified data and public feeds."
         ),
+        fit_signals=("embed", "standards", "offline"),
     ),
     ICPProfile(
         id="site-risk",
@@ -218,6 +279,7 @@ ICPS: tuple[ICPProfile, ...] = (
             "Not an emergency-alerting or dispatch system, and not for individual tracking or surveillance. "
             "It aggregates public feeds for unclassified site and route context."
         ),
+        fit_signals=("live-feeds", "multi-site", "embed"),
     ),
     ICPProfile(
         id="research-labs",
@@ -267,10 +329,66 @@ ICPS: tuple[ICPProfile, ...] = (
             "Not a commercial support contract or an operational tasking source, and not for classified networks. "
             "Research use is limited to public data and unclassified experiments."
         ),
+        fit_signals=("research", "offline", "embed"),
     ),
 )
 
 _BY_ID = {profile.id: profile for profile in ICPS}
+
+
+@dataclass(frozen=True)
+class ICPMatch:
+    """One profile's fit against a set of selected buyer signals."""
+
+    profile_id: str
+    matched: tuple[str, ...]
+    matched_count: int
+    coverage: Decimal | None
+
+
+def match_profiles(signals: list[str] | tuple[str, ...]) -> tuple[ICPMatch, ...]:
+    """Rank profiles by matched signal count, then priority and declared order.
+
+    Unknown signals raise ``ValueError``. An empty selection returns every
+    profile in declared order with no coverage score.
+    """
+    if isinstance(signals, (str, bytes)):
+        raise TypeError("signals must be a sequence of signal ids")
+    selected: list[str] = []
+    for signal in signals:
+        if not isinstance(signal, str) or signal not in _SIGNAL_IDS:
+            raise ValueError(f"unknown buyer signal: {signal!r}")
+        if signal not in selected:
+            selected.append(signal)
+    if not selected:
+        return tuple(
+            ICPMatch(
+                profile_id=profile.id,
+                matched=(),
+                matched_count=0,
+                coverage=None,
+            )
+            for profile in ICPS
+        )
+    matches: list[tuple[int, ICPMatch]] = []
+    selected_count = Decimal(len(selected))
+    for index, profile in enumerate(ICPS):
+        matched = tuple(signal for signal in selected if signal in profile.fit_signals)
+        match = ICPMatch(
+            profile_id=profile.id,
+            matched=matched,
+            matched_count=len(matched),
+            coverage=Decimal(len(matched)) / selected_count,
+        )
+        matches.append((index, match))
+    matches.sort(
+        key=lambda item: (
+            -item[1].matched_count,
+            _PRIORITY_ORDER[_BY_ID[item[1].profile_id].priority],
+            item[0],
+        )
+    )
+    return tuple(match for _, match in matches)
 
 
 def get_icp(icp_id: str) -> ICPProfile | None:

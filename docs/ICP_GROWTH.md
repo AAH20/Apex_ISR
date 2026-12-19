@@ -1,9 +1,10 @@
 # Buyer fit, contract timing and growth
 
 This document accompanies the **Who it's for** console view (`GET /` → Market → Who it's for)
-and its two API endpoints:
+and its three API endpoints:
 
-- `GET /v1/buyers` returns the ideal-customer-profile registry and the growth measure definitions.
+- `GET /v1/buyers` returns the ideal-customer-profile registry, buyer signals and the growth measure definitions.
+- `POST /v1/buyers/match` ranks the profiles against selected buyer signals.
 - `POST /v1/growth/analyze` computes contract timing and growth metrics for caller-supplied spans and counts.
 
 The registry is the single source of truth. The console fetches it; it does not keep a second copy of the profiles, formulas or counts. No customer names, contracts, revenue or adoption results are stored in this repository. The workbench loads an explicitly labelled **illustrative scenario** with generic `Customer A`–`Customer D` labels.
@@ -43,6 +44,21 @@ Each profile also carries four buyer-motion fields, all rendered in the console 
 | `expansion_playbook` | How to land the first contract and open a second concurrent workstream; measured with the two growth metrics |
 | `disqualifier` | What the product is not for (unclassified-only, no operational targeting or surveillance); shown as the card's **Not a fit** section |
 
+### Buyer-signal fit ranking
+
+`BUYER_SIGNALS` declares six buyer needs once, and each profile lists the signals it satisfies:
+
+| Signal | Label | Profiles that satisfy it |
+|---|---|---|
+| `offline` | Offline or air-gapped analysis | SSA cells, fusion integrators, research labs |
+| `standards` | Standards-shaped output | SSA cells, fusion integrators |
+| `embed` | Embed in an existing stack | Fusion integrators, site risk, research labs |
+| `live-feeds` | Live public feeds | Site risk |
+| `multi-site` | Multiple sites or concurrent missions | SSA cells, site risk |
+| `research` | Research and reproducibility | Research labs |
+
+`POST /v1/buyers/match` accepts `{ "signals": [...] }`, rejects unknown ids with HTTP 422, and returns `best_profile_id` plus every profile ranked by matched-signal count, then priority and declared order. Coverage is `matched_count / selected_count`. The console renders the signals as toggle chips; selecting any signal reorders the cards with the best fit first, adds a **Best fit** badge and `N/M signals` badge, and updates the summary line. Clearing signals restores the declared ordering.
+
 ---
 
 ## Measures
@@ -53,7 +69,7 @@ Definitions live in `src/apex_isr/growth/measures.py`; pure calculations live in
 
 **Definition.** Days from a customer's first contract start to the first start of another contract while an earlier contract is still active. A contract with no end date is active through the `as_of` date.
 
-**Formula.** `parallel_at - first_started_at`. Report the median and nearest-rank p25/p75 over customers that reached parallel contracts; `share_reached = reached / all customers`.
+**Formula.** `parallel_at - first_started_at`. Report the median and nearest-rank p25/p75 over customers that reached parallel contracts; `share_reached = reached / all customers`. Adoption milestones report the share of all customers reaching parallel within 30, 60, 90, 180 and 365 days.
 
 **Edge cases.**
 
@@ -91,7 +107,17 @@ The console workbench and `tests/test_growth.py` use the same sample to demonstr
 | Customer C | 3 | 2026-03-01 00:00 | 2026-08-01 00:00 | 153.0 |
 | Customer D | 1 | 2026-09-01 00:00 | – | – |
 
-Resulting measures: **106.0 days** median time to parallel; **75.0%** reached parallel (3 of 4); p25 62.0 days; p75 153.0 days. Manual counts `6 → 9 → 14 → 22` give period rates of +50.0%, +55.6% and +57.1%, with a compound rate of **+54.2%** per period (annualised +54.2% for annual periods).
+Resulting measures: **106.0 days** median time to parallel; **75.0%** reached parallel (3 of 4); p25 62.0 days; p75 153.0 days. The adoption milestones for all four customers (non-reaching customers remain in the denominator) are:
+
+| Within | Customers | Share |
+|---|---:|---:|
+| 30 days | 0 | 0.0% |
+| 60 days | 0 | 0.0% |
+| 90 days | 1 | 25.0% |
+| 180 days | 3 | 75.0% |
+| 365 days | 3 | 75.0% |
+
+Manual counts `6 → 9 → 14 → 22` give period rates of +50.0%, +55.6% and +57.1%, with a compound rate of **+54.2%** per period (annualised +54.2% for annual periods).
 
 ### Same spans, derived contract-start growth
 
@@ -123,7 +149,15 @@ curl -s -X POST http://127.0.0.1:8000/v1/growth/analyze \
   }'
 ```
 
-The response contains `parallel_contracts`, `growth` (from the supplied `counts`) and, when `period` is set, `contract_growth` (from spans: `period`, `periods_per_year`, `points` with `period_start` and `contracts_started`, `counts`, `rates`, `latest_rate`, `compound_rate`, `annualised_rate`).
+The response contains `parallel_contracts` (including the five `milestones`), `growth` (from the supplied `counts`) and, when `period` is set, `contract_growth` (from spans: `period`, `periods_per_year`, `points` with `period_start` and `contracts_started`, `counts`, `rates`, `latest_rate`, `compound_rate`, `annualised_rate`).
+
+A profile match request looks like this:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/v1/buyers/match \
+  -H 'Content-Type: application/json' \
+  -d '{"signals": ["offline", "standards"]}'
+```
 
 ---
 
@@ -138,7 +172,7 @@ The response contains `parallel_contracts`, `growth` (from the supplied `counts`
 
 | Can say | Do not say |
 |---|---|
-| Public AGPL-3.0 repository with 762 tests and a measured 91.59% coverage result at v0.14.0 | Any named customer, contract, revenue or adoption figure |
+| Public AGPL-3.0 repository with 778 tests and a measured 91.60% coverage result at v0.15.0 | Any named customer, contract, revenue or adoption figure |
 | Illustrative scenario shows how time-to-parallel-contracts and growth rates are computed | That the scenario is traction or forecast |
 | Offline, self-contained console and server-side live-feed fetches | That the product is production multi-tenant, authenticated or persistent |
 | Proof points map to shipped endpoints/modules in this repository | Standards compliance beyond what `GET /v1/info` and the README list |
@@ -165,4 +199,4 @@ env -u PYTHONPATH .venv/bin/python -m pytest -q
 env -u PYTHONPATH .venv/bin/ruff check src/apex_isr tests/test_growth.py tests/test_landing.py
 ```
 
-Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load with triggers, evaluation, playbook and exclusions, the illustrative measures compute, span-derived contract-start growth works yearly and quarterly, a custom series recomputes, reset restores the scenario, and the view is included in the 320–1920 px overflow gate.
+Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load with triggers, evaluation, playbook and exclusions; buyer signal chips rank and reorder profiles with **Best fit** badges and clear correctly; the illustrative measures and adoption milestones compute; span-derived contract-start growth works yearly and quarterly; a custom series recomputes; reset restores the scenario; and the view is included in the 320–1920 px overflow gate.

@@ -673,7 +673,52 @@ try {
     ),
     await evaluate("document.getElementById('growth-contract-sub').textContent")
   );
+  check(
+    'parallel adoption curve shows milestone shares',
+    await evaluate(
+      "document.querySelectorAll('#growth-curve-list .curve-row').length === 5 && document.getElementById('growth-curve-list').textContent.includes('25.0% (1/4)') && document.getElementById('growth-curve-list').textContent.includes('75.0% (3/4)') && document.getElementById('growth-curve-sub').textContent.includes('4 customers')"
+    ),
+    await evaluate("document.getElementById('growth-curve-sub').textContent")
+  );
+  check(
+    'buyer signals render as chips before selection',
+    await evaluate(
+      "document.querySelectorAll('#buyer-signals .signal-chip').length === 6 && document.getElementById('fit-summary').textContent.includes('Select one or more buyer signals') && document.querySelectorAll('#icp-grid .icp-match-badge:not([hidden])').length === 0"
+    ),
+    await evaluate("document.querySelectorAll('#buyer-signals .signal-chip').length + ' signal chips'")
+  );
+  await evaluate("document.querySelector('#buyer-signals [data-signal-id=\"live-feeds\"]').click(); true");
+  await waitFor("document.getElementById('fit-summary').textContent.includes('Best fit: Site, route and aviation risk teams')", 'buyer live-feeds match', 10000);
+  check(
+    'buyer signal ranks and marks the best profile',
+    await evaluate(
+      "document.querySelector('#buyer-signals [data-signal-id=\"live-feeds\"]').getAttribute('aria-pressed') === 'true' && document.querySelector('#icp-grid .icp-card').dataset.icpId === 'site-risk' && document.querySelector('#icp-grid [data-icp-id=\"site-risk\"]').classList.contains('is-best') && document.querySelector('#icp-grid [data-icp-id=\"site-risk\"] .icp-match-badge').textContent === '1/1 signals' && document.querySelector('#icp-grid [data-icp-id=\"site-risk\"] .icp-best-badge').hidden === false && document.querySelector('#icp-grid [data-icp-id=\"site-risk\"] .icp-best-badge').textContent === 'Best fit' && document.getElementById('fit-clear').hidden === false && document.getElementById('fit-summary').textContent.includes('1 of 4 profiles matches')"
+    ),
+    await evaluate("document.getElementById('fit-summary').textContent")
+  );
+  await evaluate("document.querySelector('#buyer-signals [data-signal-id=\"offline\"]').click(); document.querySelector('#buyer-signals [data-signal-id=\"standards\"]').click(); true");
+  await waitFor("document.getElementById('fit-summary').textContent.includes('Best fit: Allied space-domain awareness cells')", 'buyer multi-signal match', 10000);
+  check(
+    'buyer multi-signal ranking compares matched counts',
+    await evaluate(
+      "document.querySelector('#icp-grid .icp-card').dataset.icpId === 'ssa-cells' && document.querySelector('#icp-grid [data-icp-id=\"ssa-cells\"]').classList.contains('is-best') && document.querySelector('#icp-grid [data-icp-id=\"ssa-cells\"] .icp-match-badge').textContent === '2/3 signals' && document.querySelector('#icp-grid [data-icp-id=\"research-labs\"] .icp-match-badge').textContent === '1/3 signals' && document.getElementById('fit-summary').textContent.includes('4 of 4 profiles match')"
+    ),
+    await evaluate("document.getElementById('fit-summary').textContent")
+  );
+  await evaluate("document.getElementById('fit-clear').click(); true");
+  await waitFor("document.getElementById('fit-summary').textContent.includes('Select one or more buyer signals')", 'buyer signals clear', 10000);
+  check(
+    'clearing buyer signals resets match state',
+    await evaluate(
+      "document.querySelectorAll('#buyer-signals .signal-chip[aria-pressed=\"true\"]').length === 0 && document.querySelectorAll('#icp-grid .is-best').length === 0 && document.querySelectorAll('#icp-grid .icp-match-badge:not([hidden])').length === 0 && document.querySelectorAll('#icp-grid .icp-best-badge:not([hidden])').length === 0 && document.querySelector('#icp-grid .icp-card').dataset.icpId === 'ssa-cells' && document.getElementById('fit-clear').hidden === true"
+    ),
+    await evaluate("document.getElementById('fit-summary').textContent")
+  );
   await shot('07b-buyers-1440');
+  await evaluate("document.querySelector('#buyer-signals [data-signal-id=\"live-feeds\"]').click(); true");
+  await waitFor("document.getElementById('fit-summary').textContent.includes('Best fit: Site, route and aviation risk teams')", 'buyer live-feeds match restored', 10000);
+  await shot('07b2-buyers-fit-1440');
+  await evaluate("document.getElementById('fit-clear').click(); true");
   await evaluate(
     "(() => { const el = document.getElementById('growth-period'); el.value = 'quarter'; el.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('growth-form').requestSubmit(); return true; })()"
   );
@@ -708,6 +753,9 @@ try {
   await evaluate("document.getElementById('growth-title').scrollIntoView({ block: 'start' }); true");
   await sleep(180);
   await shot('07c-growth-1440');
+  await evaluate("document.getElementById('growth-curve-title').scrollIntoView({ block: 'center' }); true");
+  await sleep(180);
+  await shot('07d-growth-curve-1440');
   await evaluate("window.scrollTo(0, 0); true");
 
 

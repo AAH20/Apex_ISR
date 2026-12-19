@@ -903,6 +903,14 @@
           <span class="panel-sub" id="icp-count">loading</span>
         </header>
         <div class="panel-body">
+          <div class="buyer-fit" aria-labelledby="fit-title">
+            <div class="buyer-fit-head">
+              <h3 class="buyer-fit-title" id="fit-title">Find your fit</h3>
+              <span class="fit-summary" id="fit-summary" role="status">Select one or more buyer signals to rank the profiles.</span>
+              <button class="btn btn-sm" type="button" id="fit-clear" hidden>Clear signals</button>
+            </div>
+            <div id="buyer-signals" class="signal-chips" role="group" aria-label="Buyer signals"></div>
+          </div>
           <div class="icp-grid" id="icp-grid"></div>
         </div>
       </section>
@@ -958,6 +966,16 @@
             <article class="tile"><p class="tile-label">Compound growth</p><p class="tile-value" id="growth-compound-rate">–</p><p class="tile-sub" id="growth-compound-sub">&nbsp;</p></article>
           </div>
           <div class="growth-results">
+            <section class="panel panel--inset" aria-labelledby="growth-curve-title">
+              <header class="panel-head">
+                <h3 class="panel-title" id="growth-curve-title">Parallel adoption by day</h3>
+                <span class="panel-sub" id="growth-curve-sub">–</span>
+              </header>
+              <div class="panel-body">
+                <div id="growth-curve-list" class="curve-list"></div>
+                <p class="hint" id="growth-curve-note">Share of all customers that reached a parallel contract within each milestone. Customers that never overlap stay in the denominator.</p>
+              </div>
+            </section>
             <section class="panel panel--inset" aria-labelledby="growth-customers-title">
               <header class="panel-head">
                 <h3 class="panel-title" id="growth-customers-title">Customer timing</h3>
