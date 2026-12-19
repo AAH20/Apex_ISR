@@ -91,6 +91,7 @@ const state = {
   overlayFeatures: new Map(),
   selectedOverlayKey: null,
   activityFilter: 'all',
+  globeReturnFocus: null,
   events: [],
   kvn: '',
   posToken: 0,
@@ -147,6 +148,22 @@ function formatUtcPart(iso, withYear = false) {
 function offsetLabel(minutes = state.offsetMinutes) {
   if (minutes === 0) return 'T+0';
   return minutes > 0 ? `T+${minutes}` : `T-${Math.abs(minutes)}`;
+}
+
+function pictureEpochText() {
+  if (!state.refEpochMs) return '';
+  return formatUtc(new Date(state.refEpochMs + state.offsetMinutes * 60000).toISOString());
+}
+
+function updateTimeLabels() {
+  const label = `${offsetLabel()} min`;
+  const out = q('time-offset-out');
+  if (out) out.textContent = label;
+  const sub = q('globe-sub');
+  if (sub) {
+    const when = pictureEpochText();
+    sub.textContent = `Sub-satellite points · ${label}${when ? ` · ${when}` : ''}`;
+  }
 }
 
 function regimeClass(regime) {
@@ -246,6 +263,7 @@ function applyCatalog(catalog) {
   state.catalog = catalog;
   state.byId = new Map(catalog.objects.map((obj) => [obj.id, obj]));
   state.refEpochMs = Date.parse(catalog.epoch_end_utc || catalog.fetched_utc) || Date.now();
+  updateTimeLabels();
   populatePassObjects();
   const counts = countRegimes(catalog.objects);
 
@@ -1230,8 +1248,7 @@ function showPassOnGlobe(tcaIso, objectId) {
   const offset = Math.max(min, Math.min(max, wanted));
   state.offsetMinutes = offset;
   slider.value = String(offset);
-  q('time-offset-out').textContent = `${offsetLabel()} min`;
-  q('globe-sub').textContent = `Sub-satellite points · ${offsetLabel()} min`;
+  updateTimeLabels();
   selectObject(objectId);
   showView('overview');
   refreshPositions();
@@ -1902,6 +1919,15 @@ function paletteItems(query) {
       predictPasses();
     },
   });
+  items.push({ kind: 'Action', label: 'Keyboard shortcuts', run: () => openShortcuts() });
+  items.push({
+    kind: 'Action',
+    label: 'Toggle expanded globe',
+    run: () => {
+      showView('overview');
+      toggleGlobeExpanded();
+    },
+  });
   if (state.catalog) {
     for (const obj of state.catalog.objects) {
       items.push({ kind: 'Object', label: `${obj.name} · NORAD ${obj.id}`, run: () => locateObject(obj.id) });
@@ -1989,6 +2015,10 @@ function locateObject(id) {
 
 function showView(name, { replaceHash = false } = {}) {
   if (!VIEWS[name]) name = 'overview';
+  if (name !== 'overview') {
+    const panel = q('globe-panel');
+    if (panel && panel.classList.contains('globe-panel--expanded')) setGlobeExpanded(false);
+  }
   state.view = name;
   for (const section of document.querySelectorAll('.view')) {
     section.hidden = section.dataset.view !== name;
@@ -2042,8 +2072,7 @@ function setTimeOffset(minutes) {
   state.offsetMinutes = clamped;
   const slider = q('time-offset');
   if (slider) slider.value = String(clamped);
-  q('time-offset-out').textContent = `${offsetLabel()} min`;
-  q('globe-sub').textContent = `Sub-satellite points · ${offsetLabel()} min`;
+  updateTimeLabels();
   scheduleOffsetRefresh();
 }
 
@@ -2119,6 +2148,8 @@ function setupGlobe() {
       node.title = `Cursor ${text}`;
     },
   });
+  const expandButton = q('globe-expand');
+  if (expandButton) expandButton.addEventListener('click', toggleGlobeExpanded);
   setupGlobeLayerInputs();
   q('layer-tracks').addEventListener('change', (event) => globe.setOptions({ tracks: event.target.checked }));
   q('layer-night').addEventListener('change', (event) => globe.setOptions({ night: event.target.checked }));
@@ -2288,6 +2319,121 @@ function setupApi() {
   });
 }
 
+function isTypingTarget(target) {
+  if (!(target instanceof Element)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
+  if (tag !== 'INPUT') return false;
+  const type = (target.getAttribute('type') || 'text').toLowerCase();
+  return !['button', 'checkbox', 'radio', 'range', 'submit', 'reset'].includes(type);
+}
+
+function setGlobeExpanded(expanded) {
+  const panel = q('globe-panel');
+  const button = q('globe-expand');
+  if (!panel) return;
+  const on = Boolean(expanded);
+  if (panel.classList.contains('globe-panel--expanded') === on) return;
+  panel.classList.toggle('globe-panel--expanded', on);
+  document.body.classList.toggle('globe-expanded', on);
+  if (button) {
+    button.setAttribute('aria-pressed', on ? 'true' : 'false');
+    button.textContent = on ? 'Collapse' : 'Expand';
+    button.title = on ? 'Collapse globe (F or Esc)' : 'Expand globe (F)';
+  }
+  const inertTargets = [
+    '.topbar',
+    '.rail',
+    '.statusbar',
+    '#view-overview > .view-head',
+    '#view-overview > .tiles',
+    '.overview-grid > aside',
+  ];
+  inertTargets.forEach((selector) => {
+    document.querySelectorAll(selector).forEach((node) => {
+      if (on) node.setAttribute('inert', '');
+      else node.removeAttribute('inert');
+    });
+  });
+  if (on) {
+    panel.setAttribute('role', 'dialog');
+    panel.setAttribute('aria-modal', 'true');
+    state.globeReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    if (button) button.focus();
+  } else {
+    panel.removeAttribute('role');
+    panel.removeAttribute('aria-modal');
+    const target = state.globeReturnFocus;
+    state.globeReturnFocus = null;
+    if (target && target.isConnected) target.focus();
+  }
+}
+
+function toggleGlobeExpanded() {
+  const panel = q('globe-panel');
+  if (!panel) return;
+  setGlobeExpanded(!panel.classList.contains('globe-panel--expanded'));
+}
+
+function openShortcuts() {
+  const dialog = q('shortcuts');
+  if (!dialog) return;
+  if (!dialog.open) dialog.showModal();
+  q('shortcuts-close').focus();
+}
+
+function setupShortcuts() {
+  const dialog = q('shortcuts');
+  q('shortcuts-open').addEventListener('click', openShortcuts);
+  q('shortcuts-close').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  document.addEventListener('keydown', (event) => {
+    const panel = q('globe-panel');
+    const expanded = Boolean(panel && panel.classList.contains('globe-panel--expanded'));
+    if (expanded) {
+      if (document.querySelector('dialog[open]')) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setGlobeExpanded(false);
+        return;
+      }
+      if (event.key === 'Tab') {
+        const focusable = [...panel.querySelectorAll('button, [href], input, select, textarea, [tabindex]')].filter(
+          (node) => !node.disabled && node.tabIndex >= 0 && node.getClientRects().length > 0
+        );
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && (document.activeElement === first || !panel.contains(document.activeElement))) {
+          event.preventDefault();
+          last.focus();
+          return;
+        }
+        if (!event.shiftKey && (document.activeElement === last || !panel.contains(document.activeElement))) {
+          event.preventDefault();
+          first.focus();
+          return;
+        }
+      }
+    }
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (isTypingTarget(event.target)) return;
+    if (document.querySelector('dialog[open]')) return;
+    if (event.key === '?') {
+      event.preventDefault();
+      openShortcuts();
+      return;
+    }
+    if ((event.key === 'f' || event.key === 'F') && state.view === 'overview') {
+      event.preventDefault();
+      toggleGlobeExpanded();
+    }
+  });
+}
+
 function setupPalette() {
   q('cmd-open').addEventListener('click', openPalette);
   q('palette-input').addEventListener('input', () => {
@@ -2348,6 +2494,7 @@ async function boot() {
   setupCot();
   setupApi();
   setupPalette();
+  setupShortcuts();
   setupGlobe();
 
   const initial = (location.hash || '').replace('#', '');

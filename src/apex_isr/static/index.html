@@ -44,6 +44,7 @@
         <span id="api-status-text">Checking API</span>
       </span>
       <span class="clock" id="utc-clock" aria-label="Current UTC time">UTC --:--:--</span>
+      <button class="topbar-help" id="shortcuts-open" type="button" aria-label="Keyboard shortcuts" aria-haspopup="dialog" aria-controls="shortcuts" title="Keyboard shortcuts (?)">?</button>
     </div>
   </header>
 
@@ -148,7 +149,7 @@
       </div>
 
       <div class="overview-grid">
-        <section class="panel" aria-labelledby="globe-title">
+        <section class="panel" id="globe-panel" aria-labelledby="globe-title">
           <header class="panel-head">
             <div>
               <h2 class="panel-title" id="globe-title">Orbital picture</h2>
@@ -159,6 +160,7 @@
               <button class="btn btn-sm" type="button" id="globe-zoom-out" aria-label="Zoom out">−</button>
               <button class="btn btn-sm" type="button" id="globe-zoom-in" aria-label="Zoom in">+</button>
               <button class="btn btn-sm" type="button" id="globe-reset">Reset view</button>
+              <button class="btn btn-sm" type="button" id="globe-expand" aria-pressed="false" title="Expand globe (F)">Expand</button>
             </div>
           </header>
           <div class="globe-live-bar" aria-label="Live map layers">
@@ -214,7 +216,7 @@
               <span class="badge badge-muted" id="inspector-badge" hidden></span>
             </header>
             <div class="panel-body" id="inspector-body">
-              <p class="empty" id="inspector-empty">No object selected. Click a marker on the globe or pick an entry in the catalog.</p>
+              <p class="empty" id="inspector-empty">No object selected. Click a marker on the globe, choose a Live activity entry, or pick an entry in the catalog.</p>
               <div id="inspector-detail" hidden></div>
               <div id="overlay-detail" hidden></div>
             </div>
@@ -882,6 +884,29 @@
 <dialog class="palette" id="palette" aria-label="Command palette">
   <input class="palette-input" id="palette-input" type="text" placeholder="Jump to a view, an object or an action…" autocomplete="off" spellcheck="false">
   <ul class="palette-list" id="palette-list" role="listbox" aria-label="Results"></ul>
+</dialog>
+
+<dialog class="shortcuts" id="shortcuts" aria-labelledby="shortcuts-title">
+  <header class="shortcuts-head">
+    <div>
+      <h2 class="panel-title" id="shortcuts-title">Keyboard shortcuts</h2>
+      <span class="panel-sub">Move faster around the console</span>
+    </div>
+    <button class="btn btn-sm" type="button" id="shortcuts-close">Close</button>
+  </header>
+  <div class="shortcuts-body">
+    <h3 class="shortcuts-group">Global</h3>
+    <div class="shortcuts-row"><span>Open command palette</span><span class="shortcut-keys"><kbd>⌘K</kbd><span class="shortcut-or">/</span><kbd>Ctrl+K</kbd></span></div>
+    <div class="shortcuts-row"><span>This shortcut sheet</span><span class="shortcut-keys"><kbd>?</kbd></span></div>
+    <div class="shortcuts-row"><span>Expand or collapse the globe</span><span class="shortcut-keys"><kbd>F</kbd></span></div>
+    <div class="shortcuts-row"><span>Close dialogs or exit the expanded globe</span><span class="shortcut-keys"><kbd>Esc</kbd></span></div>
+    <h3 class="shortcuts-group">Globe <small>when the globe is focused</small></h3>
+    <div class="shortcuts-row"><span>Rotate the view</span><span class="shortcut-keys"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span></div>
+    <div class="shortcuts-row"><span>Zoom in / out</span><span class="shortcut-keys"><kbd>+</kbd><kbd>−</kbd></span></div>
+    <div class="shortcuts-row"><span>Reset the view</span><span class="shortcut-keys"><kbd>R</kbd><span class="shortcut-or">/</span><kbd>0</kbd></span></div>
+    <div class="shortcuts-row"><span>Select the hovered marker</span><span class="shortcut-keys"><kbd>Enter</kbd><span class="shortcut-or">/</span><kbd>Space</kbd></span></div>
+    <p class="hint">Click or focus the globe with Tab to use the shortcuts above.</p>
+  </div>
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

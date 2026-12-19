@@ -278,6 +278,25 @@ kbd {
   white-space: nowrap;
 }
 
+.topbar-help {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font: 600 12px/1 var(--mono);
+  cursor: pointer;
+}
+
+.topbar-help:hover,
+.topbar-help:focus-visible {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
 /* ── Left rail ─────────────────────────────────────────────────────────── */
 
 .rail {
@@ -388,7 +407,7 @@ kbd {
 .view {
   max-width: 1400px;
   margin: 0 auto;
-  animation: view-in var(--motion-mid) var(--motion-ease) both;
+  animation: view-in var(--motion-mid) var(--motion-ease);
 }
 
 .view[hidden] {
@@ -648,6 +667,52 @@ kbd {
 
 #globe.dragging {
   cursor: grabbing;
+}
+
+body.globe-expanded {
+  overflow: hidden;
+}
+
+#globe-panel.globe-panel--expanded {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  margin: 0;
+  padding: 18px 22px 14px;
+  border: 0;
+  border-radius: 0;
+  background:
+    radial-gradient(1200px 700px at 50% -10%, #10223a 0%, transparent 64%),
+    var(--bg);
+  box-shadow: none;
+  overflow: auto;
+}
+
+#globe-panel.globe-panel--expanded .globe-wrap {
+  flex: 1;
+  min-height: 0;
+  align-items: center;
+  padding: 10px 12px;
+}
+
+#globe-panel.globe-panel--expanded #globe {
+  width: min(100%, calc(100dvh - 300px));
+  max-width: none;
+}
+
+@media (max-width: 640px) {
+  #globe-panel.globe-panel--expanded {
+    padding: 12px 12px 10px;
+  }
+
+  #globe-panel.globe-panel--expanded .globe-wrap {
+    padding: 6px 0;
+  }
 }
 
 .globe-controls {
@@ -1901,6 +1966,88 @@ dialog.palette::backdrop {
   padding: 16px 12px;
   color: var(--faint);
   font-size: 13px;
+}
+
+/* ── Shortcut sheet ────────────────────────────────────────────────────── */
+
+dialog.shortcuts {
+  width: min(92vw, 560px);
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: #0d1626;
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+
+dialog.shortcuts::backdrop {
+  background: rgba(3, 6, 12, 0.68);
+  backdrop-filter: blur(3px);
+}
+
+.shortcuts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.shortcuts-body {
+  padding: 8px 18px 16px;
+}
+
+.shortcuts-group {
+  margin: 14px 0 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.shortcuts-group:first-child {
+  margin-top: 6px;
+}
+
+.shortcuts-group small {
+  margin-left: 6px;
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+
+.shortcut-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.shortcut-or {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--faint);
+}
+
+.shortcuts-body .hint {
+  margin-top: 10px;
+  color: var(--faint);
+  font-size: 11.5px;
 }
 
 /* ── Responsive ────────────────────────────────────────────────────────── */

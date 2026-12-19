@@ -9,7 +9,7 @@
 // dependencies: it talks to Chrome DevTools Protocol directly.
 //
 // Covers: boot, health pill, globe pixels + live layer overlays (plot, layer
-// toggle, click-to-inspect), cursor coordinate readout, Live activity filters + selection, timeline transport + theater presets, catalog search/filter/select, screening + CDM KVN,
+// toggle, click-to-inspect), cursor coordinate readout, Live activity filters + selection, timeline transport + target UTC + theater presets, expanded globe + shortcut sheet, catalog search/filter/select, screening + CDM KVN,
 // threat presets, entity resolution, CoT encoding, API reference + console,
 // command palette (objects + live features), horizontal-overflow gate at
 // 320/390/768/1024/1440/1920 across all nine views, and JS error capture.
@@ -342,6 +342,12 @@ try {
     (await evaluate("document.getElementById('time-offset-out').textContent")) === 'T+15 min',
     await evaluate("document.getElementById('time-offset-out').textContent")
   );
+  const timeSubtitle = await evaluate("document.getElementById('globe-sub').textContent");
+  check(
+    'timeline subtitle shows target UTC',
+    /T\+15 min · \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC/.test(timeSubtitle),
+    timeSubtitle
+  );
   await evaluate("document.getElementById('time-back').click(); true");
   check(
     'timeline step -15 returns to T+0',
@@ -372,6 +378,61 @@ try {
     'reset view restores Global theater',
     await evaluate("document.querySelector('.theater-btn[data-theater=\"global\"]').getAttribute('aria-pressed') === 'true'")
   );
+
+  await evaluate("document.getElementById('globe-expand').click(); true");
+  await waitFor(
+    "document.getElementById('globe-panel').classList.contains('globe-panel--expanded') && document.getElementById('globe-expand').getAttribute('aria-pressed') === 'true'",
+    'globe expanded',
+    5000
+  );
+  await sleep(200);
+  const expanded = await evaluate(
+    "(() => { const p = document.getElementById('globe-panel'); const r = p.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), vw: window.innerWidth, vh: window.innerHeight, inert: document.querySelector('.topbar').hasAttribute('inert'), role: p.getAttribute('role'), bodyLocked: document.body.classList.contains('globe-expanded') }; })()"
+  );
+  check(
+    'globe expand fills viewport and isolates background',
+    expanded.w === expanded.vw && expanded.h === expanded.vh && expanded.inert && expanded.role === 'dialog' && expanded.bodyLocked,
+    JSON.stringify(expanded)
+  );
+  await shot('01c-globe-expanded-1440');
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); true");
+  await waitFor(
+    "!document.getElementById('globe-panel').classList.contains('globe-panel--expanded') && !document.querySelector('.topbar').hasAttribute('inert')",
+    'globe collapsed',
+    5000
+  );
+  check(
+    'Escape collapses globe and restores console',
+    await evaluate(
+      "document.getElementById('globe-expand').getAttribute('aria-pressed') === 'false' && !document.body.classList.contains('globe-expanded') && !document.getElementById('globe-panel').hasAttribute('role')"
+    ),
+    'collapsed, background interactive'
+  );
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true })); true");
+  await waitFor(
+    "document.getElementById('globe-panel').classList.contains('globe-panel--expanded')",
+    'F expands globe',
+    5000
+  );
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true })); true");
+  await waitFor(
+    "!document.getElementById('globe-panel').classList.contains('globe-panel--expanded')",
+    'F collapses globe',
+    5000
+  );
+  check('F shortcut toggles expanded globe', true, 'expanded → collapsed');
+  await evaluate("document.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true })); true");
+  await waitFor("document.getElementById('shortcuts').open", 'shortcuts dialog', 5000);
+  check(
+    'shortcuts sheet opens from ? with key rows',
+    await evaluate(
+      "document.querySelectorAll('#shortcuts .shortcuts-row').length === 8 && document.getElementById('shortcuts-title').textContent.includes('Keyboard shortcuts')"
+    ),
+    await evaluate("document.querySelectorAll('#shortcuts .shortcuts-row').length + ' rows'")
+  );
+  await shot('01d-shortcuts-1440');
+  await evaluate("document.getElementById('shortcuts-close').click(); true");
+  await waitFor("!document.getElementById('shortcuts').open", 'shortcuts closed', 5000);
 
   await clickView('catalog');
   await waitFor("document.querySelectorAll('#catalog-rows tr').length === 16", 'catalog rows');

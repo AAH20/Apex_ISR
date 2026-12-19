@@ -1,10 +1,10 @@
 {
-  "generated_at": "2026-12-19T16:16:23Z",
-  "version": "0.10.0",
+  "generated_at": "2026-12-19T16:42:22Z",
+  "version": "0.11.0",
   "params": "evaluation/params.json",
   "probes": {
     "tests": {
-      "passed": 695,
+      "passed": 700,
       "exit_code": 0,
       "coverage": 0.9161
     },
@@ -142,63 +142,63 @@
         {
           "name": "tle_parse",
           "metric": "per_second",
-          "value": 86846.54756121297,
+          "value": 88206.92004357709,
           "threshold": 10000.0,
           "passed": true
         },
         {
           "name": "sgp4_propagate_near",
           "metric": "per_second",
-          "value": 1192857.7883453192,
+          "value": 1205388.133632623,
           "threshold": 5000.0,
           "passed": true
         },
         {
           "name": "sgp4_propagate_deep",
           "metric": "per_second",
-          "value": 987654.3209195192,
+          "value": 980328.0519336107,
           "threshold": 5000.0,
           "passed": true
         },
         {
           "name": "conjunction_from_states",
           "metric": "per_second",
-          "value": 46043.782387821375,
+          "value": 44638.4570806129,
           "threshold": 2000.0,
           "passed": true
         },
         {
           "name": "screen_8sat_24h",
           "metric": "per_second",
-          "value": 115.02185416694321,
+          "value": 101.3930286574282,
           "threshold": 5.0,
           "passed": true
         },
         {
           "name": "threat_assess",
           "metric": "per_second",
-          "value": 119571.3343652831,
+          "value": 102663.47556116646,
           "threshold": 5000.0,
           "passed": true
         },
         {
           "name": "track_process_detection",
           "metric": "per_second",
-          "value": 691295.9747464358,
+          "value": 657923.5637884538,
           "threshold": 5000.0,
           "passed": true
         },
         {
           "name": "api_health",
           "metric": "p95_ms",
-          "value": 1.0888340038945898,
+          "value": 1.1754589941119775,
           "threshold": 25.0,
           "passed": true
         },
         {
           "name": "api_propagate",
           "metric": "p95_ms",
-          "value": 1.3663339923368767,
+          "value": 1.2437910045264289,
           "threshold": 50.0,
           "passed": true
         }
@@ -275,7 +275,7 @@
       "evolution": 0.1
     },
     "evidence": {
-      "tests": "695 passed, exit 0; target \u2265 550",
+      "tests": "700 passed, exit 0; target \u2265 550",
       "coverage": "91.61% line coverage; target \u2265 90%",
       "lint": "0 ruff errors; target \u2264 0",
       "accuracy": "max |\u0394r| = 5.00e-09 km, max |\u0394v| = 5.00e-10 km/s over 48 states",
