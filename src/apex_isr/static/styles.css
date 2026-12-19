@@ -852,6 +852,55 @@ input[type="range"] {
   color: var(--warn);
 }
 
+.globe-coords {
+  min-width: 132px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: rgba(10, 17, 29, 0.55);
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.activity-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 8px;
+}
+
+.activity-filter {
+  padding: 2px 7px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(10, 17, 29, 0.7);
+  color: var(--muted);
+  font: inherit;
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.activity-filter b {
+  margin-left: 2px;
+  font-family: var(--mono);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.activity-filter:hover,
+.activity-filter:focus-visible {
+  color: var(--text);
+}
+
+.activity-filter[aria-pressed="true"] {
+  border-color: var(--accent);
+  color: var(--text);
+  background: rgba(92, 200, 255, 0.12);
+}
+
 .activity-list {
   display: flex;
   flex-direction: column;

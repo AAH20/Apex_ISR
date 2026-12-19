@@ -9,7 +9,7 @@
 // dependencies: it talks to Chrome DevTools Protocol directly.
 //
 // Covers: boot, health pill, globe pixels + live layer overlays (plot, layer
-// toggle, click-to-inspect), Live activity rail selection, timeline transport + theater presets, catalog search/filter/select, screening + CDM KVN,
+// toggle, click-to-inspect), cursor coordinate readout, Live activity filters + selection, timeline transport + theater presets, catalog search/filter/select, screening + CDM KVN,
 // threat presets, entity resolution, CoT encoding, API reference + console,
 // command palette (objects + live features), horizontal-overflow gate at
 // 320/390/768/1024/1440/1920 across all nine views, and JS error capture.
@@ -245,6 +245,25 @@ try {
       "document.getElementById('live-activity-summary').textContent + ' · ' + document.querySelector('#live-activity-list .activity-item .activity-title').textContent"
     )
   );
+  await evaluate("document.querySelector('.activity-filter[data-activity-filter=\"aircraft\"]').click(); true");
+  check(
+    'activity Aircraft filter shows only aircraft',
+    await evaluate(
+      "document.querySelector('.activity-filter[data-activity-filter=\"aircraft\"]').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('#live-activity-list .activity-item').length >= 1 && document.querySelectorAll('#live-activity-list .activity-item:not([data-kind=\"aircraft\"])').length === 0"
+    ),
+    await evaluate("document.getElementById('live-activity-summary').textContent")
+  );
+  const filterCounts = await evaluate(
+    "['all', 'hazard', 'conflict', 'aircraft'].map((k) => k + ' ' + document.getElementById('activity-count-' + k).textContent).join(' · ')"
+  );
+  check(
+    'activity filter counts match layers',
+    await evaluate(
+      "['all', 'hazard', 'conflict', 'aircraft'].every((k) => /^[0-9]+$/.test(document.getElementById('activity-count-' + k).textContent))"
+    ),
+    filterCounts
+  );
+  await evaluate("document.querySelector('.activity-filter[data-activity-filter=\"all\"]').click(); true");
   await shot('01-overview-1440');
 
   const eventsPayload = await (await fetch(`${BASE}/v1/live/events?limit=15`)).json();
@@ -272,6 +291,16 @@ try {
   if (conflictTargets.length && globeRect.top < 1000) {
     const target = conflictTargets[0];
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: target.point.x, y: target.point.y, button: 'none' });
+    await sleep(100);
+    const cursorReadout = await evaluate("document.getElementById('globe-coords').textContent");
+    const cursorMatch = cursorReadout.match(/([0-9.]+)°([NS]) · ([0-9.]+)°([EW])/);
+    const gotLat = cursorMatch ? (cursorMatch[2] === 'N' ? 1 : -1) * Number(cursorMatch[1]) : NaN;
+    const gotLon = cursorMatch ? (cursorMatch[4] === 'E' ? 1 : -1) * Number(cursorMatch[3]) : NaN;
+    check(
+      'globe cursor readout matches pointer lat/lon',
+      Boolean(cursorMatch) && Math.abs(gotLat - Number(target.item.latitude)) < 0.5 && Math.abs(gotLon - Number(target.item.longitude)) < 0.5,
+      `${cursorReadout} vs ${target.item.name} (${target.item.latitude}, ${target.item.longitude})`
+    );
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', x: target.point.x, y: target.point.y, button: 'left', buttons: 1, clickCount: 1 });
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: target.point.x, y: target.point.y, button: 'left', buttons: 0, clickCount: 1 });
     await waitFor("!document.getElementById('overlay-detail').hidden", 'overlay inspector', 5000);

@@ -33,7 +33,7 @@ function sunPosition(date) {
   return { lat: dec / DEG, lon };
 }
 
-export function createGlobe(canvas, { onSelect, onOverlay } = {}) {
+export function createGlobe(canvas, { onSelect, onOverlay, onCursor } = {}) {
   const ctx = canvas.getContext('2d');
   const view = { lon0: 20, lat0: 16, zoom: 1 };
   let objects = [];
@@ -86,6 +86,26 @@ export function createGlobe(canvas, { onSelect, onOverlay } = {}) {
     const x = cosLat * sinD;
     const y = Math.cos(lat0) * sinLat - Math.sin(lat0) * cosLat * cosD;
     return { x: cx + x * r, y: cy - y * r, visible: cosC > 0 };
+  }
+
+  // Inverse orthographic projection: canvas pixel to geodetic latitude/longitude.
+  function unproject(x, y) {
+    const nx = (x - cx) / r;
+    const ny = (cy - y) / r;
+    const rho = Math.hypot(nx, ny);
+    if (rho > 1) return null;
+    const lat0 = view.lat0 * DEG;
+    if (rho < 1e-9) return { lat: view.lat0, lon: view.lon0 };
+    const c = Math.asin(rho);
+    const sinC = Math.sin(c);
+    const cosC = Math.cos(c);
+    const lat = Math.asin(cosC * Math.sin(lat0) + (ny * sinC * Math.cos(lat0)) / rho);
+    const lon =
+      view.lon0 * DEG +
+      Math.atan2(nx * sinC, rho * cosC * Math.cos(lat0) - ny * sinC * Math.sin(lat0));
+    let lonDeg = lon / DEG;
+    lonDeg = ((lonDeg + 540) % 360) - 180;
+    return { lat: lat / DEG, lon: lonDeg };
   }
 
   function clampToLimb(x, y) {
@@ -496,6 +516,7 @@ export function createGlobe(canvas, { onSelect, onOverlay } = {}) {
     if (event.button !== undefined && event.button !== 0 && event.pointerType === 'mouse') return;
     dragging = true;
     moved = 0;
+    if (typeof onCursor === 'function') onCursor(null);
     lastX = event.clientX;
     lastY = event.clientY;
     canvas.classList.add('dragging');
@@ -516,9 +537,11 @@ export function createGlobe(canvas, { onSelect, onOverlay } = {}) {
       moved += Math.abs(dx) + Math.abs(dy);
       view.lon0 -= dx * 0.33;
       view.lat0 = clamp(view.lat0 + dy * 0.33, -75, 75);
+      if (typeof onCursor === 'function') onCursor(null);
       draw();
       return;
     }
+    if (typeof onCursor === 'function') onCursor(unproject(point.x, point.y));
     const overlayHit = pickOverlay(point.x, point.y);
     const hit = overlayHit ? null : pickObject(point.x, point.y);
     const nextKey = overlayHit ? `feature:${overlayHit.key}` : hit;
@@ -592,8 +615,11 @@ export function createGlobe(canvas, { onSelect, onOverlay } = {}) {
   canvas.addEventListener('pointerup', pointerUp);
   canvas.addEventListener('pointercancel', pointerCancel);
   canvas.addEventListener('pointerleave', () => {
-    if (!dragging && hoverId) {
+    if (typeof onCursor === 'function') onCursor(null);
+    if (hoverId || hoverOverlayKey) {
       hoverId = null;
+      hoverOverlayKey = null;
+      canvas.style.cursor = 'grab';
       draw();
     }
   });

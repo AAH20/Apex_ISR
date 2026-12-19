@@ -155,6 +155,7 @@
               <span class="panel-sub" id="globe-sub">Sub-satellite points · T+0 min</span>
             </div>
             <div class="row">
+              <span class="globe-coords" id="globe-coords" aria-hidden="true" title="Cursor coordinates on the globe">cursor –</span>
               <button class="btn btn-sm" type="button" id="globe-zoom-out" aria-label="Zoom out">−</button>
               <button class="btn btn-sm" type="button" id="globe-zoom-in" aria-label="Zoom in">+</button>
               <button class="btn btn-sm" type="button" id="globe-reset">Reset view</button>
@@ -225,6 +226,12 @@
               <span class="panel-sub" id="live-activity-summary">–</span>
             </header>
             <div class="panel-body">
+              <div class="activity-filters" role="group" aria-label="Filter live activity">
+                <button class="activity-filter" type="button" data-activity-filter="all" aria-pressed="true">All <b id="activity-count-all">–</b></button>
+                <button class="activity-filter" type="button" data-activity-filter="hazard" aria-pressed="false">Hazards <b id="activity-count-hazard">–</b></button>
+                <button class="activity-filter" type="button" data-activity-filter="conflict" aria-pressed="false">Conflicts <b id="activity-count-conflict">–</b></button>
+                <button class="activity-filter" type="button" data-activity-filter="aircraft" aria-pressed="false">Aircraft <b id="activity-count-aircraft">–</b></button>
+              </div>
               <p class="empty" id="live-activity-empty">Loading live layers…</p>
               <div class="activity-list" id="live-activity-list" role="group" aria-label="Prioritized live features"></div>
             </div>

@@ -90,6 +90,7 @@ const state = {
   globeLayersPrimed: false,
   overlayFeatures: new Map(),
   selectedOverlayKey: null,
+  activityFilter: 'all',
   events: [],
   kvn: '',
   posToken: 0,
@@ -694,19 +695,39 @@ function renderLiveActivity() {
   if (!list || !empty || !summary) return;
   const features = [...state.overlayFeatures.values()];
   const loading = Object.values(state.globeLiveLoading).some(Boolean);
-  if (!features.length) {
+  const counts = { all: features.length, hazard: 0, conflict: 0, aircraft: 0 };
+  for (const feature of features) {
+    const kind = String(feature.badge || '').toLowerCase();
+    if (counts[kind] !== undefined) counts[kind] += 1;
+  }
+  for (const [kind, count] of Object.entries(counts)) {
+    const node = q(`activity-count-${kind}`);
+    if (node) node.textContent = String(count);
+  }
+  const filter = Object.prototype.hasOwnProperty.call(counts, state.activityFilter) ? state.activityFilter : 'all';
+  document.querySelectorAll('.activity-filter').forEach((button) => {
+    button.setAttribute('aria-pressed', button.dataset.activityFilter === filter ? 'true' : 'false');
+  });
+  const labels = { all: 'live', hazard: 'hazards', conflict: 'conflicts', aircraft: 'aircraft' };
+  const filtered = filter === 'all' ? features : features.filter((feature) => String(feature.badge || '').toLowerCase() === filter);
+  if (!filtered.length) {
     list.innerHTML = '';
     empty.hidden = false;
-    empty.textContent = loading ? 'Loading live layers…' : 'No live features for the active layers.';
-    summary.textContent = loading ? 'loading…' : 'none';
+    if (!features.length) {
+      empty.textContent = loading ? 'Loading live layers…' : 'No live features for the active layers.';
+      summary.textContent = loading ? 'loading…' : 'none';
+    } else {
+      empty.textContent = `No ${filter} features for the active layers.`;
+      summary.textContent = `0 ${labels[filter]}`;
+    }
     return;
   }
-  const ranked = features.sort(
+  const ranked = filtered.sort(
     (a, b) => (b.priority || 0) - (a.priority || 0) || String(b.time_utc || '').localeCompare(String(a.time_utc || ''))
   );
-  const shown = ranked.slice(0, 6);
+  const shown = ranked.slice(0, filter === 'all' ? 5 : 6);
   empty.hidden = true;
-  summary.textContent = `${features.length} live · top ${shown.length} by priority`;
+  summary.textContent = `${filtered.length} ${labels[filter]} · top ${shown.length} by priority`;
   summary.title = 'Sorted by priority (emergency, frontline, severity), then newest first';
   // All interpolated values pass through escapeHtml; no raw provider HTML is inserted.
   list.innerHTML = shown
@@ -2081,6 +2102,22 @@ function setupGlobe() {
   globe = createGlobe(canvas, {
     onSelect: (id) => selectObject(id),
     onOverlay: (key) => selectOverlay(key),
+    onCursor: (coords) => {
+      const node = q('globe-coords');
+      if (!node) return;
+      if (!coords) {
+        node.textContent = 'cursor –';
+        node.title = 'Cursor coordinates on the globe';
+        return;
+      }
+      const latValue = Math.abs(coords.lat) < 0.005 ? 0 : coords.lat;
+      const lonValue = Math.abs(coords.lon) < 0.005 ? 0 : coords.lon;
+      const lat = `${fmt(Math.abs(latValue), 2)}°${latValue >= 0 ? 'N' : 'S'}`;
+      const lon = `${fmt(Math.abs(lonValue), 2)}°${lonValue >= 0 ? 'E' : 'W'}`;
+      const text = `${lat} · ${lon}`;
+      if (node.textContent !== text) node.textContent = text;
+      node.title = `Cursor ${text}`;
+    },
   });
   setupGlobeLayerInputs();
   q('layer-tracks').addEventListener('change', (event) => globe.setOptions({ tracks: event.target.checked }));
@@ -2152,6 +2189,12 @@ function setupNav() {
     if (!state.overlayFeatures.has(key)) return;
     if (globe) globe.focusOnOverlay(key);
     selectOverlay(key);
+  });
+  document.querySelectorAll('.activity-filter').forEach((button) => {
+    button.addEventListener('click', () => {
+      state.activityFilter = button.dataset.activityFilter || 'all';
+      renderLiveActivity();
+    });
   });
 }
 
