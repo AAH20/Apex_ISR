@@ -9,7 +9,7 @@
 // dependencies: it talks to Chrome DevTools Protocol directly.
 //
 // Covers: boot, health pill, globe pixels + live layer overlays (plot, layer
-// toggle, click-to-inspect), timeline transport + theater presets, catalog search/filter/select, screening + CDM KVN,
+// toggle, click-to-inspect), Live activity rail selection, timeline transport + theater presets, catalog search/filter/select, screening + CDM KVN,
 // threat presets, entity resolution, CoT encoding, API reference + console,
 // command palette (objects + live features), horizontal-overflow gate at
 // 320/390/768/1024/1440/1920 across all nine views, and JS error capture.
@@ -235,6 +235,16 @@ try {
     'aircraft layer restored',
     15000
   );
+  await waitFor("document.querySelectorAll('#live-activity-list .activity-item').length >= 1", 'live activity ranked', 10000);
+  check(
+    'live activity ranks top features',
+    await evaluate(
+      "document.getElementById('live-activity-summary').textContent.includes('top') && document.querySelectorAll('#live-activity-list .activity-item').length >= 1 && !!document.querySelector('#live-activity-list .activity-item .activity-title').textContent"
+    ),
+    await evaluate(
+      "document.getElementById('live-activity-summary').textContent + ' · ' + document.querySelector('#live-activity-list .activity-item .activity-title').textContent"
+    )
+  );
   await shot('01-overview-1440');
 
   const eventsPayload = await (await fetch(`${BASE}/v1/live/events?limit=15`)).json();
@@ -278,6 +288,21 @@ try {
   } else {
     check('globe overlay click opens live feature inspector', false, 'no visible conflict overlay was clickable');
   }
+  await evaluate("document.querySelector('#live-activity-list .activity-item').click(); true");
+  await waitFor(
+    "!document.getElementById('overlay-detail').hidden && document.querySelectorAll('#live-activity-list .activity-item[aria-pressed=\"true\"]').length === 1",
+    'live activity select',
+    5000
+  );
+  check(
+    'live activity row selects feature + inspector',
+    await evaluate(
+      "document.querySelector('#live-activity-list .activity-item[aria-pressed=\"true\"]').dataset.overlayKey !== '' && ['HAZARD', 'CONFLICT', 'AIRCRAFT'].includes(document.getElementById('inspector-badge').textContent)"
+    ),
+    await evaluate(
+      "document.querySelector('#live-activity-list .activity-item[aria-pressed=\"true\"] .activity-title').textContent + ' · ' + document.getElementById('inspector-badge').textContent"
+    )
+  );
   await evaluate("window.scrollTo(0, 0); true");
   await sleep(120);
 

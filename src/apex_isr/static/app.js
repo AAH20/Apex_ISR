@@ -431,6 +431,7 @@ function selectObject(id) {
   }
   renderInspector();
   renderCatalog();
+  syncActivitySelection();
 }
 
 function renderInspector() {
@@ -530,6 +531,15 @@ function overlayCoord(value) {
   return Number(value);
 }
 
+function hazardPriority(magnitude, severity, kind) {
+  if (Number.isFinite(magnitude)) return 40 + magnitude * 5;
+  if (severity === 'Red') return 94;
+  if (severity === 'Orange') return 82;
+  if (severity === 'Green') return 58;
+  if (kind === 'outbreak') return 76;
+  return 60;
+}
+
 function addHazardOverlays(data, add) {
   let count = 0;
   const push = (item, section, index) => {
@@ -566,6 +576,8 @@ function addHazardOverlays(data, add) {
         rows,
         view: 'live',
         viewLabel: 'Open live hazards',
+        priority: hazardPriority(magnitude, item.severity, kind),
+        time_utc: item.time_utc || null,
       }
     );
     count += 1;
@@ -614,6 +626,8 @@ function addConflictOverlays(data, add) {
         ],
         view: 'live',
         viewLabel: 'Open conflict feed',
+        priority: item.has_frontline ? 96 : 70,
+        time_utc: item.start_date || null,
       }
     );
     count += 1;
@@ -658,11 +672,60 @@ function addAircraftOverlays(data, add) {
         rows,
         view: 'live',
         viewLabel: 'Open air traffic',
+        priority: item.emergency ? 100 : item.military ? 78 : 35,
+        time_utc: null,
       }
     );
     count += 1;
   });
   return count;
+}
+
+function syncActivitySelection() {
+  document.querySelectorAll('#live-activity-list .activity-item').forEach((button) => {
+    button.setAttribute('aria-pressed', button.dataset.overlayKey === state.selectedOverlayKey ? 'true' : 'false');
+  });
+}
+
+function renderLiveActivity() {
+  const list = q('live-activity-list');
+  const empty = q('live-activity-empty');
+  const summary = q('live-activity-summary');
+  if (!list || !empty || !summary) return;
+  const features = [...state.overlayFeatures.values()];
+  const loading = Object.values(state.globeLiveLoading).some(Boolean);
+  if (!features.length) {
+    list.innerHTML = '';
+    empty.hidden = false;
+    empty.textContent = loading ? 'Loading live layers…' : 'No live features for the active layers.';
+    summary.textContent = loading ? 'loading…' : 'none';
+    return;
+  }
+  const ranked = features.sort(
+    (a, b) => (b.priority || 0) - (a.priority || 0) || String(b.time_utc || '').localeCompare(String(a.time_utc || ''))
+  );
+  const shown = ranked.slice(0, 6);
+  empty.hidden = true;
+  summary.textContent = `${features.length} live · top ${shown.length} by priority`;
+  summary.title = 'Sorted by priority (emergency, frontline, severity), then newest first';
+  // All interpolated values pass through escapeHtml; no raw provider HTML is inserted.
+  list.innerHTML = shown
+    .map((feature) => {
+      const active = feature.key === state.selectedOverlayKey;
+      const meta = [feature.badge, feature.time_utc ? `${formatUtcPart(feature.time_utc)} UTC` : '']
+        .filter(Boolean)
+        .join(' · ');
+      return (
+        `<button class="activity-item" type="button" data-overlay-key="${escapeHtml(feature.key)}"` +
+        ` data-kind="${escapeHtml(String(feature.badge || '').toLowerCase())}"` +
+        ` aria-pressed="${active ? 'true' : 'false'}" title="${escapeHtml(`${feature.title} · ${feature.kindLabel}`)}">` +
+        `<span class="activity-dot" aria-hidden="true"></span>` +
+        `<span class="activity-body"><span class="activity-title">${escapeHtml(feature.title)}</span>` +
+        `<span class="activity-meta">${escapeHtml(meta)}</span></span>` +
+        `</button>`
+      );
+    })
+    .join('');
 }
 
 function rebuildGlobeOverlays() {
@@ -715,6 +778,7 @@ function rebuildGlobeOverlays() {
     if (globe) globe.clearOverlaySelection();
     renderInspector();
   }
+  renderLiveActivity();
   const status = q('globe-layers-status');
   if (!status) return;
   if (errors.length) {
@@ -782,6 +846,7 @@ function selectOverlay(key) {
   }
   renderInspector();
   renderCatalog();
+  syncActivitySelection();
 }
 
 /* ── Conjunction screening ───────────────────────────────────────────── */
@@ -2079,6 +2144,14 @@ function setupNav() {
     }
     const nav = event.target.closest('button[data-overlay-nav]');
     if (nav) showView(nav.dataset.overlayNav);
+  });
+  q('live-activity-list').addEventListener('click', (event) => {
+    const button = event.target.closest('button[data-overlay-key]');
+    if (!button) return;
+    const key = button.dataset.overlayKey;
+    if (!state.overlayFeatures.has(key)) return;
+    if (globe) globe.focusOnOverlay(key);
+    selectOverlay(key);
   });
 }
 

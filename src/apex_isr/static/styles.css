@@ -852,6 +852,92 @@ input[type="range"] {
   color: var(--warn);
 }
 
+.activity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.activity-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  width: 100%;
+  padding: 7px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.activity-item:last-child {
+  border-bottom: 0;
+}
+
+.activity-item:hover,
+.activity-item:focus-visible {
+  background: rgba(92, 200, 255, 0.07);
+}
+
+.activity-item[aria-pressed="true"] {
+  background: rgba(92, 200, 255, 0.12);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.activity-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: #ffb454;
+}
+
+.activity-item[data-kind="conflict"] .activity-dot {
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  border-radius: 0;
+  background: #ff7a90;
+  transform: rotate(45deg);
+}
+
+.activity-item[data-kind="aircraft"] .activity-dot {
+  width: 0;
+  height: 0;
+  margin-top: 4px;
+  border-radius: 0;
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-bottom: 8px solid #7fe0a3;
+  background: transparent;
+}
+
+.activity-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.activity-title {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.activity-meta {
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 640px) {
   .globe-live-status {
     margin-left: 0;
