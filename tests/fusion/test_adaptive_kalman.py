@@ -153,9 +153,10 @@ class TestAdaptiveKalmanFilter:
         kf = AdaptiveKalmanFilter(x0, P0, Q, R)
         H = np.array([[1.0, 0.0]])
         true_x = 10.0
+        rng = np.random.default_rng(42)
         for _ in range(50):
             kf.predict(_cv_jacobian(1.0))
-            kf.update(np.array([true_x + np.random.normal(0, 0.5)]), H)
+            kf.update(np.array([true_x + rng.normal(0, 0.5)]), H)
         assert abs(kf.x[0] - true_x) < 1.0
 
     def test_zero_process_noise_deterministic_prediction(self):
