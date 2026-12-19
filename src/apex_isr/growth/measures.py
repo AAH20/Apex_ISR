@@ -49,8 +49,10 @@ GROWTH_MEASURES: tuple[GrowthMeasure, ...] = (
         name="Growth rate",
         unit="percent per period",
         definition=(
-            "Period-over-period growth of a non-negative count series such as active "
-            "contracts or customers, plus the compound rate across the whole series."
+            "Period-over-period growth of a non-negative count series such as contracts "
+            "started per period, active contracts or customers, plus the compound rate "
+            "across the whole series. The workbench can derive contract starts per "
+            "calendar month, quarter or year directly from the same contract spans."
         ),
         formula=(
             "rate[t] = (count[t] - count[t-1]) / count[t-1]; "
@@ -60,7 +62,9 @@ GROWTH_MEASURES: tuple[GrowthMeasure, ...] = (
         edge_case=(
             "A zero previous count makes that period's rate undefined (null), never 100% "
             "or infinity. The compound rate is undefined with fewer than two periods or a "
-            "zero first period. Negative, boolean and float counts are rejected."
+            "zero first period. Derived start series include every calendar period from "
+            "the first contract start through the as-of period, so quiet periods count "
+            "as zero starts. Negative, boolean and float counts are rejected."
         ),
     ),
 )

@@ -34,6 +34,15 @@ Profiles are ordered with the primary wedge first. Every proof point names a shi
 
 Named buyer archetypes are potential customers, not existing customers. There are no logos, testimonials, revenue figures or contract counts in the registry or console.
 
+Each profile also carries four buyer-motion fields, all rendered in the console card:
+
+| Field | Purpose |
+|---|---|
+| `triggers` | Buying signals that open a conversation (2–3 per profile) |
+| `evaluation` | Three question → shipped-evidence rows for a technical evaluator |
+| `expansion_playbook` | How to land the first contract and open a second concurrent workstream; measured with the two growth metrics |
+| `disqualifier` | What the product is not for (unclassified-only, no operational targeting or surveillance); shown as the card's **Not a fit** section |
+
 ---
 
 ## Measures
@@ -56,7 +65,7 @@ Definitions live in `src/apex_isr/growth/measures.py`; pure calculations live in
 
 ### Growth rate (`growth_rate`)
 
-**Definition.** Period-over-period growth of a non-negative count series such as active contracts or customers, plus compound growth across the whole series.
+**Definition.** Period-over-period growth of a non-negative count series such as contracts started per period, active contracts or customers, plus compound growth across the whole series. The workbench can derive contract starts per calendar month, quarter or year from the same contract spans, so a single contract ledger produces both measures.
 
 **Formula.** `rate[t] = (count[t] - count[t-1]) / count[t-1]`; `compound = (last / first) ** (1 / (n - 1)) - 1`; `annualised = (1 + compound) ** periods_per_year - 1`.
 
@@ -66,6 +75,8 @@ Definitions live in `src/apex_isr/growth/measures.py`; pure calculations live in
 - Compound growth is undefined with fewer than two periods or a zero first count.
 - Boolean, floating-point, negative and non-finite counts are rejected.
 - Rates are reported per period. `periods_per_year` is optional and only affects the annualised field.
+- Derived start series include every calendar period from the first contract start through the period containing `as_of`; quiet periods count as zero starts. The series is capped at 480 periods and raises a validation error beyond that.
+- A serialized system field `period` (`month`, `quarter` or `year`) switches on derivation; omitted, `contract_growth` is `null`.
 
 ---
 
@@ -80,7 +91,18 @@ The console workbench and `tests/test_growth.py` use the same sample to demonstr
 | Customer C | 3 | 2026-03-01 00:00 | 2026-08-01 00:00 | 153.0 |
 | Customer D | 1 | 2026-09-01 00:00 | – | – |
 
-Resulting measures: **106.0 days** median time to parallel; **75.0%** reached parallel (3 of 4); p25 62.0 days; p75 153.0 days. Counts `6 → 9 → 14 → 22` give period rates of +50.0%, +55.6% and +57.1%, with a compound rate of **+54.2%** per period (annualised +54.2% for annual periods).
+Resulting measures: **106.0 days** median time to parallel; **75.0%** reached parallel (3 of 4); p25 62.0 days; p75 153.0 days. Manual counts `6 → 9 → 14 → 22` give period rates of +50.0%, +55.6% and +57.1%, with a compound rate of **+54.2%** per period (annualised +54.2% for annual periods).
+
+### Same spans, derived contract-start growth
+
+Passing `"period": "year"` derives contract starts from the eight illustrative spans. The workbench shows this in the separate **Growth from contract starts** panel:
+
+| Period | Contract starts | Growth |
+|---|---:|---:|
+| 2025 | 2 | first period |
+| 2026 | 6 | +200.0% |
+
+Compound and annualised growth are **+200.0%** for that two-year series. Switching the selector to `quarter` gives five periods (`2025 Q4` through `2026 Q4`): 2, 3, 1, 2, 0 starts. The quiet final quarter counts as zero starts and shows -100.0%; quiet periods are never dropped. This series is independent of the manual period-count inputs behind the four KPI tiles, and the UI labels both sources explicitly.
 
 Editing any input changes the source badge to **Custom inputs · not company data**. Nothing is sent anywhere except this service's stateless `/v1/growth/analyze` endpoint, and nothing is persisted.
 
@@ -96,24 +118,27 @@ curl -s -X POST http://127.0.0.1:8000/v1/growth/analyze \
       {"customer_id": "Customer A", "contract_id": "A-2", "started_at": "2026-01-15T00:00:00"}
     ],
     "counts": [6, 9, 14, 22],
-    "periods_per_year": 1
+    "periods_per_year": 1,
+    "period": "year"
   }'
 ```
+
+The response contains `parallel_contracts`, `growth` (from the supplied `counts`) and, when `period` is set, `contract_growth` (from spans: `period`, `periods_per_year`, `points` with `period_start` and `contracts_started`, `counts`, `rates`, `latest_rate`, `compound_rate`, `annualised_rate`).
 
 ---
 
 ## How sales conversations should use this
 
-1. Open **Who it's for** and start from the buyer's profile. Each card separates the job, the pain, the inspectable proof and the first value so a technical evaluator can check claims in the repository.
+1. Open **Who it's for** and start from the buyer's profile. Each card separates the job, the pain, the buying triggers, the inspectable proof and the first value so a technical evaluator can check claims in the repository. Expand **Evaluation checklist, expansion playbook & exclusions** for the question→evidence rows, the parallel-contract playbook and the not-a-fit boundary.
 2. Use the **Contract growth workbench** only as a measurement model: load a buyer's real or anonymised portfolio into the JSON field, or leave the illustrative scenario visible and say so. It computes contract-timing and growth definitions transparently; it does not prove demand.
-3. Treat **time to parallel contracts** as an expansion metric: how long after the first award a customer adds a second concurrent contract. Treat **growth rate** as a period-over-period adoption metric on a count series the customer or company supplies.
+3. Treat **time to parallel contracts** as an expansion metric: how long after the first award a customer adds a second concurrent contract. Treat **growth rate** as a period-over-period adoption metric on a count series the customer or company supplies; the manual count series and the span-derived contract-start series are shown separately and labelled.
 4. Pair the product surface with the delivery path: container image or `apex-isr serve`, API docs at `/docs`, MCP stdio server, and the offline console.
 
 ### Claim boundaries
 
 | Can say | Do not say |
 |---|---|
-| Public AGPL-3.0 repository with 747 tests and a measured 91.57% coverage result at v0.13.0 | Any named customer, contract, revenue or adoption figure |
+| Public AGPL-3.0 repository with 762 tests and a measured 91.59% coverage result at v0.14.0 | Any named customer, contract, revenue or adoption figure |
 | Illustrative scenario shows how time-to-parallel-contracts and growth rates are computed | That the scenario is traction or forecast |
 | Offline, self-contained console and server-side live-feed fetches | That the product is production multi-tenant, authenticated or persistent |
 | Proof points map to shipped endpoints/modules in this repository | Standards compliance beyond what `GET /v1/info` and the README list |
@@ -140,4 +165,4 @@ env -u PYTHONPATH .venv/bin/python -m pytest -q
 env -u PYTHONPATH .venv/bin/ruff check src/apex_isr tests/test_growth.py tests/test_landing.py
 ```
 
-Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load, the illustrative measures compute, a custom series recomputes, reset restores the scenario, and the view is included in the 320–1920 px overflow gate.
+Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load with triggers, evaluation, playbook and exclusions, the illustrative measures compute, span-derived contract-start growth works yearly and quarterly, a custom series recomputes, reset restores the scenario, and the view is included in the 320–1920 px overflow gate.

@@ -17,6 +17,7 @@ from apex_isr.growth import (
     ContractViolation,
     annualise,
     compound_growth_rate,
+    contract_start_growth,
     get_icp,
     get_measure,
     growth_rates,
@@ -60,6 +61,17 @@ class TestICPRegistry:
     def test_parallel_flags_cover_both_value_modes(self):
         flags = [icp.parallel_contracts for icp in ICPS]
         assert True in flags and False in flags
+
+    def test_every_profile_has_buyer_motion_fields(self):
+        for icp in ICPS:
+            assert isinstance(icp.triggers, tuple) and len(icp.triggers) >= 2
+            assert all(isinstance(item, str) and item.strip() for item in icp.triggers)
+            assert isinstance(icp.evaluation, tuple) and len(icp.evaluation) >= 3
+            assert all("→" in item and item.strip() for item in icp.evaluation)
+            assert isinstance(icp.expansion_playbook, tuple) and len(icp.expansion_playbook) >= 2
+            assert all(isinstance(item, str) and item.strip() for item in icp.expansion_playbook)
+            assert isinstance(icp.disqualifier, str) and icp.disqualifier.strip()
+            assert "classified" in icp.disqualifier.lower()
 
     def test_get_icp_returns_known_and_none_for_unknown(self):
         assert get_icp("ssa-cells") == ICPS[0]
@@ -221,6 +233,96 @@ class TestGrowthRates:
             growth_report([1, 2], periods_per_year=bad)
 
 
+# ── Contract-start growth series ─────────────────────────────────────────────
+
+
+def _spans_for_series() -> list[ContractSpan]:
+    return [
+        ContractSpan("a", "a1", datetime(2025, 10, 1), None),
+        ContractSpan("b", "b1", datetime(2025, 12, 1), None),
+        ContractSpan("a", "a2", datetime(2026, 1, 15), None),
+        ContractSpan("b", "b2", datetime(2026, 2, 1), None),
+        ContractSpan("c", "c1", datetime(2026, 3, 1), None),
+        ContractSpan("c", "c2", datetime(2026, 6, 1), None),
+        ContractSpan("c", "c3", datetime(2026, 8, 1), None),
+        ContractSpan("d", "d1", datetime(2026, 9, 1), None),
+    ]
+
+
+class TestContractStartGrowth:
+    def test_yearly_series_from_spans(self):
+        series = contract_start_growth(_spans_for_series(), as_of=_dt(31, 12), period="year")
+        assert series.period == "year"
+        assert series.periods_per_year == 1
+        assert [point.period_start for point in series.points] == [
+            datetime(2025, 1, 1),
+            datetime(2026, 1, 1),
+        ]
+        assert [point.contracts_started for point in series.points] == [2, 6]
+        assert series.growth.rates == (Decimal(2),)
+        assert series.growth.latest_rate == Decimal(2)
+        assert series.growth.compound_rate == Decimal(2)
+        assert series.growth.annualised_rate == Decimal(2)
+
+    def test_quarterly_series_includes_gap_periods(self):
+        series = contract_start_growth(_spans_for_series(), as_of=_dt(31, 12), period="quarter")
+        assert [point.period_start for point in series.points] == [
+            datetime(2025, 10, 1),
+            datetime(2026, 1, 1),
+            datetime(2026, 4, 1),
+            datetime(2026, 7, 1),
+            datetime(2026, 10, 1),
+        ]
+        assert [point.contracts_started for point in series.points] == [2, 3, 1, 2, 0]
+        assert series.growth.rates == (
+            Decimal("0.5"),
+            Decimal(-2) / Decimal(3),
+            Decimal(1),
+            Decimal(-1),
+        )
+        assert series.growth.latest_rate == Decimal(-1)
+        assert series.growth.compound_rate == Decimal(-1)
+        assert series.growth.annualised_rate == Decimal(-1)
+
+    def test_monthly_series_and_zero_previous_is_undefined(self):
+        series = contract_start_growth(
+            [
+                ContractSpan("a", "a1", datetime(2024, 1, 1), None),
+                ContractSpan("a", "a2", datetime(2024, 3, 5), None),
+            ],
+            as_of=datetime(2024, 3, 31),
+            period="month",
+        )
+        assert [point.period_start for point in series.points] == [
+            datetime(2024, 1, 1),
+            datetime(2024, 2, 1),
+            datetime(2024, 3, 1),
+        ]
+        assert [point.contracts_started for point in series.points] == [1, 0, 1]
+        assert series.growth.rates == (Decimal(-1), None)
+        assert series.growth.latest_rate is None
+        assert series.growth.compound_rate == Decimal(0)
+        assert series.growth.annualised_rate == Decimal(0)
+
+    def test_empty_spans_returns_empty_series(self):
+        series = contract_start_growth([], as_of=_dt(31, 12), period="year")
+        assert series.points == ()
+        assert series.growth.rates == ()
+        assert series.growth.latest_rate is None
+        assert series.growth.compound_rate is None
+
+    def test_invalid_period_is_rejected(self):
+        with pytest.raises(ValueError):
+            contract_start_growth([], as_of=_dt(31, 12), period="week")
+
+    def test_invalid_span_window_is_rejected(self):
+        with pytest.raises(ContractViolation):
+            contract_start_growth(
+                [ContractSpan("a", "a1", datetime(2027, 1, 1), None)],
+                as_of=_dt(31, 12),
+            )
+
+
 # ── API surface ─────────────────────────────────────────────────────────────
 
 ILLUSTRATIVE_SPANS = [
@@ -244,6 +346,12 @@ class TestGrowthApi:
         assert body["icps"][0]["priority"] == "primary"
         assert len(body["icps"][0]["proof"]) >= 3
         assert [item["id"] for item in body["measures"]] == [m.id for m in GROWTH_MEASURES]
+        first = body["icps"][0]
+        assert len(first["triggers"]) >= 2
+        assert len(first["evaluation"]) >= 3
+        assert all("→" in item for item in first["evaluation"])
+        assert len(first["expansion_playbook"]) >= 2
+        assert first["disqualifier"].startswith("Not for")
 
     def test_growth_analyze_illustrative_scenario(self, client):
         payload = {
@@ -273,6 +381,43 @@ class TestGrowthApi:
         assert entries["Customer B"]["time_to_parallel_days"] == pytest.approx(62)
         assert entries["Customer C"]["time_to_parallel_days"] == pytest.approx(153)
         assert entries["Customer D"]["time_to_parallel_days"] is None
+
+    def test_growth_analyze_derives_contract_start_growth(self, client):
+        payload = {
+            "as_of": "2026-12-31T00:00:00",
+            "spans": ILLUSTRATIVE_SPANS,
+            "counts": [6, 9, 14, 22],
+            "period": "year",
+        }
+        response = client.post("/v1/growth/analyze", json=payload)
+        assert response.status_code == 200
+        body = response.json()
+        contract_growth = body["contract_growth"]
+        assert contract_growth["period"] == "year"
+        assert contract_growth["periods_per_year"] == 1
+        assert [point["contracts_started"] for point in contract_growth["points"]] == [2, 6]
+        assert [point["period_start"] for point in contract_growth["points"]] == [
+            "2025-01-01T00:00:00",
+            "2026-01-01T00:00:00",
+        ]
+        assert contract_growth["latest_rate"] == pytest.approx(2)
+        assert contract_growth["compound_rate"] == pytest.approx(2)
+        assert contract_growth["annualised_rate"] == pytest.approx(2)
+
+    def test_growth_analyze_without_period_omits_contract_growth(self, client):
+        response = client.post(
+            "/v1/growth/analyze",
+            json={"as_of": "2026-12-31T00:00:00", "spans": ILLUSTRATIVE_SPANS, "counts": [1, 2]},
+        )
+        assert response.status_code == 200
+        assert response.json()["contract_growth"] is None
+
+    def test_growth_analyze_rejects_unknown_period(self, client):
+        response = client.post(
+            "/v1/growth/analyze",
+            json={"as_of": "2026-12-31T00:00:00", "spans": [], "counts": [], "period": "week"},
+        )
+        assert response.status_code == 422
 
     def test_growth_analyze_accepts_z_suffix_and_no_counts(self, client):
         response = client.post(

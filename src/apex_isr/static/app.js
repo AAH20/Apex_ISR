@@ -69,6 +69,7 @@ const ILLUSTRATIVE_CONTRACT_SCENARIO = {
   as_of: '2026-12-31T00:00:00',
   counts: [6, 9, 14, 22],
   periods_per_year: 1,
+  period: 'year',
   spans: [
     { customer_id: 'Customer A', contract_id: 'A-1', started_at: '2025-10-01T00:00:00', ended_at: '2026-04-01T00:00:00' },
     { customer_id: 'Customer A', contract_id: 'A-2', started_at: '2026-01-15T00:00:00', ended_at: null },
@@ -2591,6 +2592,9 @@ function renderICPProfiles(data) {
         ? '<span class="badge badge-warn">Parallel-contract fit</span>'
         : '';
       const proofs = (icp.proof || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+      const triggers = (icp.triggers || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+      const evaluation = (icp.evaluation || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('');
+      const playbook = (icp.expansion_playbook || []).map((item) => `<li>${escapeHtml(item)}</li>`).join('');
       return (
         `<article class="icp-card${icp.priority === 'primary' ? ' is-primary' : ''}" data-icp-id="${escapeHtml(icp.id)}">` +
         `<div class="icp-head"><h3 class="icp-name">${escapeHtml(icp.name)}</h3>` +
@@ -2599,9 +2603,17 @@ function renderICPProfiles(data) {
         `<dl class="icp-facts">` +
         `<div class="icp-row"><dt>Job</dt><dd>${escapeHtml(icp.job)}</dd></div>` +
         `<div class="icp-row"><dt>Pain</dt><dd>${escapeHtml(icp.pain)}</dd></div>` +
+        `<div class="icp-row"><dt>Triggers</dt><dd><ul class="icp-list icp-triggers">${triggers}</ul></dd></div>` +
         `<div class="icp-row"><dt>Proof</dt><dd><ul class="icp-proof">${proofs}</ul></dd></div>` +
         `<div class="icp-row"><dt>First value</dt><dd>${escapeHtml(icp.first_value)}</dd></div>` +
         `<div class="icp-row"><dt>Entry</dt><dd>${escapeHtml(icp.entry)}</dd></div>` +
+        `<div class="icp-row"><dt>More</dt><dd><details class="icp-more">` +
+        `<summary>Evaluation checklist, expansion playbook &amp; exclusions</summary>` +
+        `<dl class="icp-facts">` +
+        `<div class="icp-row"><dt>Evaluate</dt><dd><ul class="icp-list icp-eval">${evaluation}</ul></dd></div>` +
+        `<div class="icp-row"><dt>Playbook</dt><dd><ul class="icp-list icp-playbook">${playbook}</ul></dd></div>` +
+        `<div class="icp-row"><dt>Not a fit</dt><dd><p class="icp-disqualifier">${escapeHtml(icp.disqualifier)}</p></dd></div>` +
+        `</dl></details></dd></div>` +
         `</dl></article>`
       );
     })
@@ -2624,6 +2636,44 @@ function renderGrowthMeasures(measures) {
         `<dl><dt>Formula</dt><dd>${escapeHtml(measure.formula)}</dd>` +
         `<dt>Edge cases</dt><dd>${escapeHtml(measure.edge_case)}</dd></dl></article>`
     )
+    .join('');
+}
+
+function formatPeriodLabel(iso, period) {
+  const text = String(iso || '');
+  if (period === 'year') return text.slice(0, 4);
+  if (period === 'quarter') {
+    const month = Number(text.slice(5, 7));
+    return `${text.slice(0, 4)} Q${Math.floor((month - 1) / 3) + 1}`;
+  }
+  return text.slice(0, 7);
+}
+
+function renderContractGrowth(contract) {
+  const list = q('growth-contract-list');
+  const sub = q('growth-contract-sub');
+  if (!list || !sub) return;
+  if (!contract || !Array.isArray(contract.points) || contract.points.length === 0) {
+    list.innerHTML = '<p class="empty">Add at least one contract span to derive growth from contract starts.</p>';
+    sub.textContent = 'no spans';
+    return;
+  }
+  const points = contract.points;
+  const rates = contract.rates || [];
+  sub.textContent = `${points.length} ${contract.period} period${points.length === 1 ? '' : 's'} · compound ${formatSignedPercent(contract.compound_rate)}`;
+  // Period labels come from the API ISO dates; every value passes through escapeHtml.
+  list.innerHTML = points
+    .map((point, index) => {
+      const rate = index === 0 ? null : rates[index - 1];
+      const value = Number(rate);
+      const cls = index === 0 || rate === null || rate === undefined ? 'rate-undefined' : value > 0 ? 'rate-positive' : value < 0 ? 'rate-negative' : '';
+      const label = index === 0 ? 'first period' : formatSignedPercent(rate);
+      return (
+        `<div class="rate-row"><span class="rate-period">${escapeHtml(formatPeriodLabel(point.period_start, contract.period))}</span>` +
+        `<span class="rate-count">${escapeHtml(point.contracts_started)} starts</span>` +
+        `<span class="rate-value ${cls}">${escapeHtml(label)}</span></div>`
+      );
+    })
     .join('');
 }
 
@@ -2654,8 +2704,8 @@ function renderGrowthResult(result) {
   if (latestSub) {
     latestSub.textContent =
       (growth.rates || []).length === 0
-        ? 'needs at least two periods'
-        : `last period · ${(growth.counts || []).length} periods in the series`;
+        ? 'from period counts · needs at least two periods'
+        : `from period counts · ${(growth.counts || []).length} periods in the series`;
   }
   const compound = q('growth-compound-rate');
   const compoundSub = q('growth-compound-sub');
@@ -2663,8 +2713,8 @@ function renderGrowthResult(result) {
   if (compoundSub) {
     compoundSub.textContent =
       growth.annualised_rate === null || growth.annualised_rate === undefined
-        ? 'per period · set periods per year to annualise'
-        : `per period · annualised ${formatSignedPercent(growth.annualised_rate)}`;
+        ? 'from period counts · per period'
+        : `from period counts · annualised ${formatSignedPercent(growth.annualised_rate)}`;
   }
   const asOf = q('growth-asof-label');
   if (asOf) asOf.textContent = `as of ${formatUtcInput(result.as_of)} UTC`;
@@ -2712,6 +2762,7 @@ function renderGrowthResult(result) {
         .join('');
     }
   }
+  renderContractGrowth(result.contract_growth);
 }
 
 function resetGrowthForm(run = true) {
@@ -2719,6 +2770,7 @@ function resetGrowthForm(run = true) {
   q('growth-as-of').value = scenario.as_of;
   q('growth-counts').value = scenario.counts.join(', ');
   q('growth-periods').value = String(scenario.periods_per_year);
+  if (q('growth-period')) q('growth-period').value = scenario.period;
   q('growth-spans').value = formatScenarioSpans(scenario.spans);
   state.growthUsingIllustrative = true;
   const source = q('growth-source');
@@ -2768,6 +2820,7 @@ async function runGrowthScenario() {
       spans,
       counts,
       periods_per_year: periods,
+      period: q('growth-period') ? q('growth-period').value : null,
     });
     renderGrowthResult(result);
     const source = q('growth-source');

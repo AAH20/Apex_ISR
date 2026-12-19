@@ -888,6 +888,7 @@
           <p class="lede">Ideal customer profiles grounded in shipped Apex ISR surfaces, plus the contract-timing and growth definitions used to measure adoption.</p>
         </div>
         <div class="view-actions">
+          <a class="btn btn-sm" href="#growth-title">Contract growth</a>
           <a class="btn btn-sm" href="/docs">OpenAPI docs</a>
         </div>
       </header>
@@ -920,7 +921,7 @@
                 <input class="input mono" id="growth-as-of" type="text" value="2026-12-31T00:00:00" spellcheck="false" autocomplete="off">
               </div>
               <div class="field">
-                <label for="growth-counts">Period counts</label>
+                <label for="growth-counts">Period counts (manual series)</label>
                 <input class="input mono" id="growth-counts" type="text" value="6, 9, 14, 22" spellcheck="false" autocomplete="off">
               </div>
               <div class="field">
@@ -929,6 +930,14 @@
                   <option value="1">1 · annual</option>
                   <option value="4">4 · quarterly</option>
                   <option value="12">12 · monthly</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="growth-period">Derive contract growth by</label>
+                <select class="input" id="growth-period">
+                  <option value="year">Year</option>
+                  <option value="quarter">Quarter</option>
+                  <option value="month">Month</option>
                 </select>
               </div>
               <div class="field growth-span-field">
@@ -972,6 +981,16 @@
               <div class="panel-body">
                 <div id="growth-rate-list" class="growth-rate-list"></div>
                 <p class="hint" id="growth-rate-note">Rates compare each period with the previous one; a zero prior count is shown as undefined.</p>
+              </div>
+            </section>
+            <section class="panel panel--inset" aria-labelledby="growth-contract-title">
+              <header class="panel-head">
+                <h3 class="panel-title" id="growth-contract-title">Growth from contract starts</h3>
+                <span class="panel-sub" id="growth-contract-sub">–</span>
+              </header>
+              <div class="panel-body">
+                <div id="growth-contract-list" class="growth-rate-list"></div>
+                <p class="hint" id="growth-contract-note">Derived from the same contract spans and separate from the manual period-count series above: each contract counts in the calendar period containing its start, and quiet periods count as zero starts. A zero prior period is shown as undefined.</p>
               </div>
             </section>
           </div>

@@ -642,12 +642,20 @@ try {
     10000
   );
   await waitFor("document.getElementById('growth-median').textContent.includes('106')", 'growth illustrative results', 10000);
+  await waitFor("document.querySelectorAll('#growth-contract-list .rate-row').length === 2", 'contract-start growth results', 10000);
   check(
     'buyer profiles load with primary wedge first',
     await evaluate(
       "document.querySelector('#icp-grid .icp-card').dataset.icpId === 'ssa-cells' && document.getElementById('icp-count').textContent.includes('4 profiles') && document.querySelectorAll('#icp-grid .icp-card .icp-proof li').length >= 12"
     ),
     await evaluate("document.getElementById('icp-count').textContent + ' · ' + document.querySelector('#icp-grid .icp-card .icp-name').textContent")
+  );
+  check(
+    'buyer profiles carry triggers, evaluation checks, playbook and exclusions',
+    await evaluate(
+      "document.querySelectorAll('#icp-grid .icp-triggers li').length >= 8 && document.querySelectorAll('#icp-grid .icp-eval li').length >= 12 && document.querySelectorAll('#icp-grid .icp-playbook li').length >= 8 && document.querySelectorAll('#icp-grid .icp-disqualifier').length === 4 && document.querySelectorAll('#icp-grid details.icp-more').length === 4"
+    ),
+    await evaluate("document.querySelectorAll('#icp-grid .icp-triggers li').length + ' triggers · ' + document.querySelectorAll('#icp-grid .icp-eval li').length + ' checks · ' + document.querySelectorAll('#icp-grid .icp-playbook li').length + ' playbook steps'")
   );
   check(
     'growth workbench computes illustrative measures',
@@ -658,7 +666,25 @@ try {
       "document.getElementById('growth-median').textContent + ' · ' + document.getElementById('growth-reached').textContent + ' · ' + document.getElementById('growth-latest-rate').textContent + ' · ' + document.getElementById('growth-compound-rate').textContent"
     )
   );
+  check(
+    'contract-start growth derived from spans',
+    await evaluate(
+      "document.getElementById('growth-contract-sub').textContent.includes('2 year periods') && document.getElementById('growth-contract-sub').textContent.includes('+200.0%') && document.querySelectorAll('#growth-contract-list .rate-row').length === 2 && document.getElementById('growth-contract-list').textContent.includes('2025') && document.getElementById('growth-contract-list').textContent.includes('2026') && document.getElementById('growth-contract-list').textContent.includes('6 starts')"
+    ),
+    await evaluate("document.getElementById('growth-contract-sub').textContent")
+  );
   await shot('07b-buyers-1440');
+  await evaluate(
+    "(() => { const el = document.getElementById('growth-period'); el.value = 'quarter'; el.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('growth-form').requestSubmit(); return true; })()"
+  );
+  await waitFor("document.querySelectorAll('#growth-contract-list .rate-row').length === 5", 'contract-start quarterly results', 10000);
+  check(
+    'contract growth by quarter includes quiet periods',
+    await evaluate(
+      "document.getElementById('growth-contract-sub').textContent.includes('5 quarter periods') && document.getElementById('growth-contract-list').textContent.includes('2025 Q4') && document.getElementById('growth-contract-list').textContent.includes('0 starts') && document.getElementById('growth-contract-list').textContent.includes('-100.0%')"
+    ),
+    await evaluate("document.getElementById('growth-contract-sub').textContent")
+  );
   await evaluate(
     "(() => { const el = document.getElementById('growth-counts'); el.value = '10, 20'; el.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('growth-form').requestSubmit(); return true; })()"
   );
@@ -675,7 +701,7 @@ try {
   check(
     'growth reset restores illustrative scenario',
     await evaluate(
-      "document.getElementById('growth-source').textContent === 'Illustrative scenario' && document.getElementById('growth-source').className.includes('badge-warn') && document.getElementById('growth-status').textContent.includes('illustrative scenario, not company results') && document.getElementById('growth-spans').value.includes('Customer A')"
+      "document.getElementById('growth-source').textContent === 'Illustrative scenario' && document.getElementById('growth-source').className.includes('badge-warn') && document.getElementById('growth-status').textContent.includes('illustrative scenario, not company results') && document.getElementById('growth-spans').value.includes('Customer A') && document.getElementById('growth-period').value === 'year'"
     ),
     await evaluate("document.getElementById('growth-status').textContent")
   );

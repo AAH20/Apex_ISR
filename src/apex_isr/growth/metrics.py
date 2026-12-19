@@ -69,6 +69,24 @@ class GrowthReport:
     annualised_rate: Decimal | None
 
 
+@dataclass(frozen=True)
+class ContractStartPoint:
+    """Number of contracts that started in one calendar period."""
+
+    period_start: datetime
+    contracts_started: int
+
+
+@dataclass(frozen=True)
+class ContractStartSeries:
+    """Contract-start counts and growth derived from the same contract spans."""
+
+    period: str
+    periods_per_year: int
+    points: tuple[ContractStartPoint, ...]
+    growth: GrowthReport
+
+
 def _require_naive(value: datetime, field_name: str) -> None:
     if not isinstance(value, datetime):
         raise ContractViolation(f"{field_name} must be a datetime")
@@ -162,6 +180,91 @@ def time_to_parallel_contracts(
         p25_days=_nearest_rank(ordered_days, Decimal("0.25")),
         p75_days=_nearest_rank(ordered_days, Decimal("0.75")),
         entries=tuple(entries),
+    )
+
+
+_PERIODS_PER_YEAR = {"month": 12, "quarter": 4, "year": 1}
+_MAX_START_PERIODS = 480
+
+
+def _floor_period(value: datetime, period: str) -> datetime:
+    if period == "month":
+        return value.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    if period == "quarter":
+        month = ((value.month - 1) // 3) * 3 + 1
+        return value.replace(
+            month=month, day=1, hour=0, minute=0, second=0, microsecond=0
+        )
+    return value.replace(
+        month=1, day=1, hour=0, minute=0, second=0, microsecond=0
+    )
+
+
+def _next_period(value: datetime, period: str) -> datetime:
+    if period == "year":
+        return value.replace(year=value.year + 1)
+    months = 1 if period == "month" else 3
+    index = value.month - 1 + months
+    year = value.year + index // 12
+    month = index % 12 + 1
+    return datetime(year, month, 1)
+
+
+def contract_start_growth(
+    spans: Iterable[ContractSpan], *, as_of: datetime, period: str = "quarter"
+) -> ContractStartSeries:
+    """Derive contract-start counts and growth from contract spans.
+
+    Every calendar period from the first contract start through the period
+    containing ``as_of`` is included, so quiet periods count as zero starts.
+    Periods are calendar months, quarters or years.
+    """
+    if period not in _PERIODS_PER_YEAR:
+        raise ContractViolation("period must be 'month', 'quarter' or 'year'")
+    _require_naive(as_of, "as_of")
+    validated: list[ContractSpan] = []
+    for span in spans:
+        if not isinstance(span, ContractSpan):
+            raise ContractViolation("spans must contain ContractSpan instances")
+        if span.started_at > as_of:
+            raise ContractViolation(
+                f"contract {span.contract_id!r} starts after as_of"
+            )
+        validated.append(span)
+    if not validated:
+        return ContractStartSeries(
+            period=period,
+            periods_per_year=_PERIODS_PER_YEAR[period],
+            points=(),
+            growth=growth_report([], periods_per_year=_PERIODS_PER_YEAR[period]),
+        )
+    buckets: dict[datetime, int] = {}
+    for span in validated:
+        bucket = _floor_period(span.started_at, period)
+        buckets[bucket] = buckets.get(bucket, 0) + 1
+    current = _floor_period(
+        min(span.started_at for span in validated), period
+    )
+    last = _floor_period(as_of, period)
+    points: list[ContractStartPoint] = []
+    while current <= last:
+        if len(points) >= _MAX_START_PERIODS:
+            raise ContractViolation(
+                f"period range exceeds {_MAX_START_PERIODS} periods; narrow the spans or use a coarser period"
+            )
+        points.append(
+            ContractStartPoint(
+                period_start=current,
+                contracts_started=buckets.get(current, 0),
+            )
+        )
+        current = _next_period(current, period)
+    counts = [point.contracts_started for point in points]
+    return ContractStartSeries(
+        period=period,
+        periods_per_year=_PERIODS_PER_YEAR[period],
+        points=tuple(points),
+        growth=growth_report(counts, periods_per_year=_PERIODS_PER_YEAR[period]),
     )
 
 

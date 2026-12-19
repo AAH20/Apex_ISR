@@ -94,7 +94,14 @@ def buyers() -> dict[str, Any]:
 def growth_analyze(payload: GrowthAnalyzeIn) -> dict[str, Any]:
     """Compute time-to-parallel-contracts and growth rates for supplied spans/counts."""
     spans = [span.model_dump() for span in payload.spans]
-    return _run(service.analyze_growth, payload.as_of, spans, payload.counts, payload.periods_per_year)
+    return _run(
+        service.analyze_growth,
+        payload.as_of,
+        spans,
+        payload.counts,
+        payload.periods_per_year,
+        payload.period,
+    )
 
 
 @app.get("/v1/catalog")

@@ -43,6 +43,7 @@ from .growth import (
     GROWTH_MEASURES,
     ICPS,
     ContractSpan,
+    contract_start_growth,
     growth_report,
     time_to_parallel_contracts,
 )
@@ -140,7 +141,7 @@ def get_info() -> dict[str, Any]:
             ),
             (
                 "Buyer-fit registry (ideal customer profiles) and contract-growth metrics "
-                "(time to parallel contracts, period and compound growth rates)"
+                "(time to parallel contracts, manual or span-derived period/compound growth rates)"
             ),
         ],
         "accuracy": {
@@ -175,6 +176,10 @@ def get_buyers() -> dict[str, Any]:
                 "first_value": profile.first_value,
                 "entry": profile.entry,
                 "parallel_contracts": profile.parallel_contracts,
+                "triggers": list(profile.triggers),
+                "evaluation": list(profile.evaluation),
+                "expansion_playbook": list(profile.expansion_playbook),
+                "disqualifier": profile.disqualifier,
             }
             for profile in ICPS
         ],
@@ -217,6 +222,7 @@ def analyze_growth(
     spans: list[dict[str, Any]],
     counts: list[int],
     periods_per_year: int | None = None,
+    period: str | None = None,
 ) -> dict[str, Any]:
     """Compute time-to-parallel-contracts and growth metrics for supplied data.
 
@@ -253,6 +259,11 @@ def analyze_growth(
 
     parallel = time_to_parallel_contracts(parsed_spans, as_of=as_of_dt)
     growth = growth_report(counts, periods_per_year=periods_per_year)
+    start_series = (
+        contract_start_growth(parsed_spans, as_of=as_of_dt, period=period)
+        if period is not None
+        else None
+    )
     return {
         "as_of": as_of_dt.isoformat(),
         "parallel_contracts": {
@@ -281,6 +292,24 @@ def analyze_growth(
             "compound_rate": _optional_float(growth.compound_rate),
             "annualised_rate": _optional_float(growth.annualised_rate),
             "periods_per_year": periods_per_year,
+        },
+        "contract_growth": None
+        if start_series is None
+        else {
+            "period": start_series.period,
+            "periods_per_year": start_series.periods_per_year,
+            "points": [
+                {
+                    "period_start": point.period_start.isoformat(),
+                    "contracts_started": point.contracts_started,
+                }
+                for point in start_series.points
+            ],
+            "counts": [point.contracts_started for point in start_series.points],
+            "rates": [_optional_float(rate) for rate in start_series.growth.rates],
+            "latest_rate": _optional_float(start_series.growth.latest_rate),
+            "compound_rate": _optional_float(start_series.growth.compound_rate),
+            "annualised_rate": _optional_float(start_series.growth.annualised_rate),
         },
     }
 

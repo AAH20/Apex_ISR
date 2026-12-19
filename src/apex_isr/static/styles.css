@@ -2383,7 +2383,7 @@ dialog.shortcuts::backdrop {
 
 .icp-row {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr);
+  grid-template-columns: 82px minmax(0, 1fr);
   gap: 8px;
   margin: 0;
 }
@@ -2415,6 +2415,63 @@ dialog.shortcuts::backdrop {
 
 .icp-proof li::marker {
   color: var(--accent);
+}
+
+.icp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding-left: 16px;
+}
+
+.icp-list li::marker {
+  color: var(--accent);
+}
+
+.icp-eval li::marker {
+  color: var(--muted);
+}
+
+.icp-disqualifier {
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 107, 129, 0.05);
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.icp-more summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 11.5px;
+  line-height: 1.4;
+  list-style: none;
+}
+
+.icp-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.icp-more summary::before {
+  content: "+ ";
+  font-family: var(--mono);
+}
+
+.icp-more[open] summary::before {
+  content: "− ";
+}
+
+.icp-more summary:hover {
+  color: var(--text);
+}
+
+.icp-more dl {
+  margin-top: 9px;
 }
 
 .growth-measures {
@@ -2483,7 +2540,7 @@ dialog.shortcuts::backdrop {
 
 .growth-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   align-items: start;
 }
@@ -2587,6 +2644,12 @@ dialog.shortcuts::backdrop {
   .growth-measures,
   .growth-results {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1180px) {
+  .growth-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 

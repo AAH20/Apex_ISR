@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -154,4 +154,8 @@ class GrowthAnalyzeIn(BaseModel):
         ge=1,
         le=365,
         description="Optional periods per year used to annualise the compound rate",
+    )
+    period: Literal["month", "quarter", "year"] | None = Field(
+        default=None,
+        description="Optional calendar period for deriving contract-start growth from spans",
     )

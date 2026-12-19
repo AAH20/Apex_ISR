@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+_BUYER_FIELDS = ("who", "job", "pain", "first_value", "entry", "disqualifier")
+
 
 @dataclass(frozen=True)
 class ICPProfile:
@@ -24,13 +26,17 @@ class ICPProfile:
     first_value: str
     entry: str
     parallel_contracts: bool
+    triggers: tuple[str, ...]
+    evaluation: tuple[str, ...]
+    expansion_playbook: tuple[str, ...]
+    disqualifier: str
 
     def __post_init__(self) -> None:
         if not self.id or not self.name:
             raise ValueError("ICP profile requires an id and name")
         if self.priority not in {"primary", "secondary", "community"}:
             raise ValueError(f"unknown ICP priority: {self.priority!r}")
-        for field_name in ("who", "job", "pain", "first_value", "entry"):
+        for field_name in _BUYER_FIELDS:
             value = getattr(self, field_name)
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"ICP profile {self.id} requires {field_name}")
@@ -38,6 +44,22 @@ class ICPProfile:
             raise ValueError(f"ICP profile {self.id} requires at least three proof points")
         if any(not isinstance(item, str) or not item.strip() for item in self.proof):
             raise ValueError(f"ICP profile {self.id} has an empty proof point")
+        for field_name, minimum in (
+            ("triggers", 2),
+            ("evaluation", 3),
+            ("expansion_playbook", 2),
+        ):
+            value = getattr(self, field_name)
+            if not isinstance(value, tuple) or len(value) < minimum:
+                raise ValueError(
+                    f"ICP profile {self.id} requires at least {minimum} {field_name}"
+                )
+            if any(not isinstance(item, str) or not item.strip() for item in value):
+                raise ValueError(f"ICP profile {self.id} has an empty {field_name} item")
+        if any("→" not in item for item in self.evaluation):
+            raise ValueError(
+                f"ICP profile {self.id} evaluation items must pair question → evidence"
+            )
 
 
 ICPS: tuple[ICPProfile, ...] = (
@@ -74,6 +96,25 @@ ICPS: tuple[ICPProfile, ...] = (
             "server share the same service functions."
         ),
         parallel_contracts=True,
+        triggers=(
+            "A new conjunction-screening requirement or a closed-suite renewal forces a local, reproducible workflow.",
+            "An air-gapped or low-connectivity analysis environment cannot depend on a cloud-only service.",
+            "A standards-facing deliverable needs CDM data, CCSDS-style text or CCSDS KVN output.",
+        ),
+        evaluation=(
+            "Can we run the whole screen locally? → Docker image plus an offline console whose assets make no external requests.",
+            "Does the output match a conjunction workflow? → POST /v1/screen, POST /v1/conjunction, CDM and CCSDS 508.0-style KVN.",
+            "How is propagation credibility checked? → SGP4/SDP4 validated against Vallado AIAA 2006-6753 reference states with a reproducible test suite.",
+        ),
+        expansion_playbook=(
+            "Land one reproducible screening or pass-planning mission with the bundled catalogue and the buyer's element sets.",
+            "Before the first mission ends, open a second concurrent workstream such as conjunction triage or ground-station pass planning.",
+            "Record the actual parallel start date, compute days to parallel, and review contract-start growth each quarter.",
+        ),
+        disqualifier=(
+            "Not for classified networks, operational targeting, sensor tasking or covert collection. "
+            "The repository works with public element sets and unclassified data only."
+        ),
     ),
     ICPProfile(
         id="fusion-integrators",
@@ -107,6 +148,25 @@ ICPS: tuple[ICPProfile, ...] = (
             "deployment inside a pilot perimeter."
         ),
         parallel_contracts=True,
+        triggers=(
+            "An integration programme needs an open, inspectable fusion module before committing to a platform vendor.",
+            "A TAK-family workflow needs CoT output or entity resolution that existing tools do not expose.",
+            "A pilot requires local deployment inside a controlled network segment without a managed cloud dependency.",
+        ),
+        evaluation=(
+            "Can we embed it in our stack? → Python library, HTTP API, CLI and MCP stdio server share one service layer.",
+            "Does it speak TAK? → POST /v1/format/cot emits CoT v2.0 XML; entity and threat outputs are JSON-schema documented.",
+            "What is the licence and runtime footprint? → AGPL-3.0 core; runtime dependencies are numpy and sgp4.",
+        ),
+        expansion_playbook=(
+            "Start with one interface in a local proof-of-concept: CoT export, entity resolution or track fusion.",
+            "Once acceptance passes, open a second parallel integration surface with its own interface contract and owner.",
+            "Track days to parallel and contract-start growth; do not treat two interfaces in one purchase order as parallel contracts.",
+        ),
+        disqualifier=(
+            "Not for classified networks, operational command-and-control tasking, targeting or covert collection. "
+            "Integration work stays on unclassified data and public feeds."
+        ),
     ),
     ICPProfile(
         id="site-risk",
@@ -139,6 +199,25 @@ ICPS: tuple[ICPProfile, ...] = (
             "the browser free of third-party calls."
         ),
         parallel_contracts=True,
+        triggers=(
+            "A multi-site or route-monitoring requirement needs hazard, conflict and aviation context behind one API.",
+            "An internal alerting workflow needs per-source status instead of a browser-only dashboard.",
+            "A due-diligence or continuity team wants reproducible coverage around named coordinates.",
+        ),
+        evaluation=(
+            "Which public feeds are covered? → USGS, NASA EONET, GDACS, NOAA NHC, WHO, GeoConfirmed, GDELT, optional UCDP, ADS-B, OurAirports and FAA NAS.",
+            "What happens when one upstream feed fails? → Every source has its own status; the feed degrades partially and returns 502 only if all sources fail.",
+            "Can the browser stay free of third-party calls? → All live fetches are server-side and cached in-process for short TTLs.",
+        ),
+        expansion_playbook=(
+            "Land one fixed site and one workflow, such as hazard or aviation monitoring for a named facility.",
+            "Add a second site or recurring route as a separate parallel workstream while the first remains live.",
+            "Measure time-to-parallel across sites and compare period contract-start growth for the account.",
+        ),
+        disqualifier=(
+            "Not an emergency-alerting or dispatch system, and not for individual tracking or surveillance. "
+            "It aggregates public feeds for unclassified site and route context."
+        ),
     ),
     ICPProfile(
         id="research-labs",
@@ -171,6 +250,23 @@ ICPS: tuple[ICPProfile, ...] = (
             "issues against the repository."
         ),
         parallel_contracts=False,
+        triggers=(
+            "A course, paper or reproducibility review needs inspectable orbital and fusion code.",
+            "A lab wants an offline console and deterministic tests without paid data feeds or API keys.",
+        ),
+        evaluation=(
+            "Does it run offline? → Bundled CelesTrak snapshot, bundled Natural Earth land data and a self-contained console.",
+            "Can students inspect the mechanics? → Python propagation, fusion and analysis modules with Vallado reference tests.",
+            "What can a lab extend? → Library, HTTP API, CLI and MCP stdio server under AGPL-3.0.",
+        ),
+        expansion_playbook=(
+            "Use the repository as a teaching and reproduction stack; no parallel-contract motion is assumed.",
+            "Publish fixes or extensions upstream and cite the version used so results remain reproducible.",
+        ),
+        disqualifier=(
+            "Not a commercial support contract or an operational tasking source, and not for classified networks. "
+            "Research use is limited to public data and unclassified experiments."
+        ),
     ),
 )
 
