@@ -156,6 +156,16 @@ class BuyerBriefIn(BaseModel):
     )
 
 
+class BuyerEvidenceIn(BaseModel):
+    """Request for signal-level evidence behind buyer claims."""
+
+    signals: list[str] = Field(
+        default_factory=list,
+        max_length=20,
+        description="Buyer signal ids; empty returns every registry item",
+    )
+
+
 class BuyerRunbookIn(BaseModel):
     """Request for a signal-tailored evaluation runbook."""
 

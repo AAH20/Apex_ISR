@@ -699,6 +699,18 @@ try {
     ),
     await evaluate("document.getElementById('runbook-sub').textContent")
   );
+  await waitFor(
+    "document.querySelectorAll('#evidence-list .evidence-item').length === 9 && document.getElementById('evidence-sub').textContent.includes('9 claims · all signals')",
+    'full evidence pack',
+    10000
+  );
+  check(
+    'evidence pack maps claims to artifacts, checks and boundaries',
+    await evaluate(
+      "document.querySelectorAll('#evidence-list .evidence-item').length === 9 && document.querySelector('#evidence-list .evidence-item').dataset.evidenceId === 'offline-console' && document.querySelector('#evidence-list [data-evidence-id=\"offline-console\"] .evidence-claim').textContent.includes('Self-contained browser console') && document.querySelector('#evidence-list [data-evidence-id=\"offline-console\"] .evidence-row dd').textContent.includes('src/apex_isr/static/') && document.querySelector('#evidence-list [data-evidence-id=\"offline-console\"]').textContent.includes('Boundary') && document.querySelector('#evidence-list [data-evidence-id=\"standards-cot\"] button[data-copy-command]').dataset.copyCommand.includes('apex-isr cot')"
+    ),
+    await evaluate("document.getElementById('evidence-sub').textContent")
+  );
   await evaluate("document.querySelector('#buyer-signals [data-signal-id=\"live-feeds\"]').click(); true");
   await waitFor("document.getElementById('fit-summary').textContent.includes('Best fit: Site, route and aviation risk teams')", 'buyer live-feeds match', 10000);
   await waitFor(
@@ -712,6 +724,25 @@ try {
       "document.querySelectorAll('#runbook-steps .runbook-step').length === 8 && document.querySelector('#runbook-steps [data-runbook-id=\"live-public-feeds\"]').dataset.runbookScope === 'signal' && document.querySelector('#runbook-steps [data-runbook-id=\"live-public-feeds\"]').textContent.includes('Selected: Live public feeds') && document.querySelector('#runbook-steps [data-runbook-id=\"live-public-feeds\"]').textContent.includes('/v1/live/hazards') && document.querySelector('#runbook-steps [data-runbook-id=\"live-public-feeds\"] button[data-copy-command]').dataset.copyCommand.includes('/v1/live/hazards') && document.getElementById('runbook-sub').textContent.includes('8 steps · tailored to 1 selected signal')"
     ),
     await evaluate("document.getElementById('runbook-sub').textContent")
+  );
+  await waitFor(
+    "document.querySelectorAll('#evidence-list .evidence-item').length === 1 && document.getElementById('evidence-sub').textContent.includes('1 claim · 1 selected signal')",
+    'signal-filtered evidence pack',
+    10000
+  );
+  check(
+    'selected signal filters evidence to its shipped claims',
+    await evaluate(
+      "document.querySelectorAll('#evidence-list .evidence-item').length === 1 && document.querySelector('#evidence-list .evidence-item').dataset.evidenceId === 'live-aggregation' && document.querySelector('#evidence-list .evidence-item').textContent.includes('Server-side aggregation of public feeds') && document.querySelector('#evidence-list [data-evidence-id=\"live-aggregation\"]').textContent.includes('/v1/live/hazards') && document.querySelector('#evidence-list [data-evidence-id=\"live-aggregation\"] button[data-copy-command]').dataset.copyCommand.includes('/v1/live/hazards') && document.getElementById('evidence-sub').textContent.includes('1 claim · 1 selected signal')"
+    ),
+    await evaluate("document.getElementById('evidence-sub').textContent")
+  );
+  check(
+    'contact draft includes best-fit profile and selected signal',
+    await evaluate(
+      "(() => { const u = new URL(document.getElementById('buyer-contact').href); const subject = u.searchParams.get('subject') || ''; const body = u.searchParams.get('body') || ''; return document.getElementById('buyer-contact').href.startsWith('mailto:aah@a2zsoc.com?subject=') && subject.includes('Site, route and aviation risk teams') && body.includes('Selected buyer signals: Live public feeds.') && body.includes('Repository version reviewed: v') && body.includes('Deployment context or constraints:') && document.getElementById('contact-sub').textContent.includes('1 selected signal included in the draft'); })()"
+    ),
+    await evaluate("document.getElementById('contact-sub').textContent")
   );
   check(
     'buyer signal ranks and marks the best profile',
@@ -758,6 +789,22 @@ try {
     ),
     await evaluate("document.getElementById('runbook-sub').textContent")
   );
+  await waitFor(
+    "document.querySelectorAll('#evidence-list .evidence-item').length === 5 && document.getElementById('evidence-sub').textContent.includes('5 claims · 3 selected signals')",
+    'multi-signal evidence pack',
+    10000
+  );
+  check(
+    'multiple signals union evidence in registry order',
+    await evaluate(
+      "document.querySelectorAll('#evidence-list .evidence-item').length === 5 && document.querySelector('#evidence-list .evidence-item').dataset.evidenceId === 'offline-console' && document.querySelector('#evidence-list [data-evidence-id=\"offline-snapshot\"]') && document.querySelector('#evidence-list [data-evidence-id=\"standards-cot\"]') && document.querySelector('#evidence-list [data-evidence-id=\"standards-cdm\"]') && document.querySelector('#evidence-list [data-evidence-id=\"live-aggregation\"]') && !document.querySelector('#evidence-list [data-evidence-id=\"research-sgp4\"]') && document.querySelectorAll('#evidence-list button[data-copy-command]').length >= 3 && document.getElementById('evidence-sub').textContent.includes('5 claims · 3 selected signals')"
+    ),
+    await evaluate("document.getElementById('evidence-sub').textContent")
+  );
+  await evaluate("(() => { const el = document.getElementById('evidence-title'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 78); return true; })()");
+  await sleep(180);
+  await shot('07h-evidence-1440');
+  await evaluate("window.scrollTo(0, 0); true");
   await evaluate("document.getElementById('fit-clear').click(); true");
   await waitFor("document.getElementById('fit-summary').textContent.includes('Select one or more buyer signals')", 'buyer signals clear', 10000);
   check(
@@ -779,6 +826,22 @@ try {
     ),
     await evaluate("document.getElementById('runbook-sub').textContent")
   );
+  await waitFor(
+    "document.querySelectorAll('#evidence-list .evidence-item').length === 9 && document.getElementById('evidence-sub').textContent.includes('9 claims · all signals')",
+    'evidence reset after clearing signals',
+    10000
+  );
+  check(
+    'clearing signals restores the full evidence pack and contact draft',
+    await evaluate(
+      "document.querySelectorAll('#evidence-list .evidence-item').length === 9 && document.getElementById('evidence-sub').textContent.includes('9 claims · all signals') && (() => { const u = new URL(document.getElementById('buyer-contact').href); const subject = u.searchParams.get('subject') || ''; const body = u.searchParams.get('body') || ''; return subject.includes('Allied space-domain awareness cells') && body.includes('Buyer signals: none selected yet.') && document.getElementById('contact-sub').textContent.includes('Draft opens in your email client') && document.getElementById('contact-copy-btn').textContent.includes('Copy evaluation summary'); })()"
+    ),
+    await evaluate("document.getElementById('evidence-sub').textContent")
+  );
+  await evaluate("(() => { const el = document.getElementById('buyer-contact-panel'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 78); return true; })()");
+  await sleep(180);
+  await shot('07i-contact-1440');
+  await evaluate("window.scrollTo(0, 0); true");
   await evaluate("document.querySelector('#icp-grid [data-brief-id=\"ssa-cells\"]').click(); true");
   await waitFor(
     "document.getElementById('buyer-brief').open && document.getElementById('buyer-brief-title').textContent.includes('Allied space-domain awareness cells')",

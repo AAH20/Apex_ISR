@@ -923,6 +923,16 @@
               <p class="hint" id="runbook-note">Suggested sequence generated from the selected buyer signals and shipped commands. It is not a support plan, SLA or production-readiness claim.</p>
             </div>
           </section>
+          <section class="panel panel--inset evidence-panel" aria-labelledby="evidence-title">
+            <header class="panel-head">
+              <h3 class="panel-title" id="evidence-title">Evidence behind your signals</h3>
+              <span class="panel-sub" id="evidence-sub">loading</span>
+            </header>
+            <div class="panel-body">
+              <div class="evidence-list" id="evidence-list"></div>
+              <p class="hint" id="evidence-note">Every claim names a shipped artifact and a way to verify it. Absence of a claim here means it is not part of this repository.</p>
+            </div>
+          </section>
           <details class="panel panel--inset procurement-panel" id="buyer-procurement">
             <summary>
               <span class="panel-title">Procurement &amp; deployment checklist</span>
@@ -932,6 +942,20 @@
               <dl class="icp-facts procurement-list" id="procurement-list"></dl>
             </div>
           </details>
+          <section class="panel panel--inset contact-panel" id="buyer-contact-panel" aria-labelledby="contact-title">
+            <header class="panel-head">
+              <h3 class="panel-title" id="contact-title">Continue the evaluation</h3>
+              <span class="panel-sub" id="contact-sub">Draft opens in your email client</span>
+            </header>
+            <div class="panel-body">
+              <p class="contact-copy" id="contact-copy">Nothing is transmitted until you send the email from your own client. The draft includes the best-fit profile, selected signals and this repository version.</p>
+              <div class="contact-actions">
+                <a class="btn btn-primary" id="buyer-contact" href="mailto:aah@a2zsoc.com">Draft intro email</a>
+                <button class="btn" type="button" id="contact-copy-btn">Copy evaluation summary</button>
+                <span class="hint" id="contact-status" role="status"></span>
+              </div>
+            </div>
+          </section>
         </div>
       </section>
 

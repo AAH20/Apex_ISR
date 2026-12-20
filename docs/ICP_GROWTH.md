@@ -1,12 +1,13 @@
 # Buyer fit, contract timing and growth
 
 This document accompanies the **Who it's for** console view (`GET /` → Market → Who it's for)
-and its five API endpoints:
+and its six API endpoints:
 
 - `GET /v1/buyers` returns the ideal-customer-profile registry, buyer signals, procurement checklist and growth measure definitions.
 - `POST /v1/buyers/match` ranks the profiles against selected buyer signals.
 - `POST /v1/buyers/brief` builds a deterministic markdown buyer evaluation brief for one profile, optionally with selected signals.
 - `POST /v1/buyers/runbook` builds a signal-tailored evaluation runbook from shipped commands.
+- `POST /v1/buyers/evidence` returns inspectable claims tied to shipped artifacts and verification commands.
 - `POST /v1/growth/analyze` computes contract timing and growth metrics for caller-supplied spans and counts.
 
 The registry is the single source of truth. The console fetches it; it does not keep a second copy of the profiles, formulas or counts. No customer names, contracts, revenue or adoption results are stored in this repository. The workbench loads an explicitly labelled **illustrative scenario** with generic `Customer A`–`Customer D` labels.
@@ -92,6 +93,27 @@ The core sequence has seven steps: install, offline tests, start the API, inspec
 | `research` | Inspect and reproduce numerical evidence | Focused tests, `scripts/validate_vallado.py` |
 
 The console renders this as a **Suggested evaluation runbook** panel below the profiles. It loads the seven-step core sequence, updates when signals are selected or cleared, marks tailored steps with a **Selected: <signal>** badge and shows **Copy** buttons for every command. The brief includes the same runbook in its markdown and the panel states explicitly that it is not a support plan, SLA or production-readiness claim.
+
+### Evidence behind selected signals
+
+`POST /v1/buyers/evidence` accepts `{ "signals": [...] }` and returns a `version`, `selected_signals`, `item_count` and ordered `items`. With an empty selection it returns all nine registry items; with a selection it returns only items for those signals in buyer-signal registry order. Unknown signal ids return HTTP 422.
+
+Each item has `id`, `signal_id`, `signal_label`, `claim`, `artifact`, `verify`, `commands` and `boundary`. The nine claims are:
+
+| Signal | Claims | Example artifact |
+|---|---|---|
+| `offline` | Self-contained console; bundled catalog snapshot and world data | `src/apex_isr/static/` |
+| `standards` | CoT v2.0 XML formatter; CDM/CCSDS-style text/KVN output | `src/isr/cot.py`, `/v1/conjunction` |
+| `embed` | HTTP API, CLI, Python package and MCP server share one service layer | `src/apex_isr/{api,cli,mcp_server,service}.py` |
+| `live-feeds` | Server-side public-feed aggregation with per-source status | `/v1/live/{hazards,events,aviation}` |
+| `multi-site` | Stateless coordinate-scoped endpoints reusable for multiple sites | `/v1/live/aviation`, `/v1/passes` |
+| `research` | Vallado cross-checked SGP4; deterministic evaluation scripts | `scripts/validate_vallado.py`, `evaluation/` |
+
+The console renders these in an **Evidence behind your signals** panel beneath the runbook. It shows every item when no signals are selected, filters and re-labels the count when signals are selected, and resets when signals are cleared. Each card shows the claim, signal badge, artifact, verification path, explicit boundary and copyable commands. The markdown brief includes the same evidence section.
+
+### Buyer handoff
+
+Below the procurement checklist, a **Continue the evaluation** panel prepares a `mailto:aah@a2zsoc.com` draft from the current state: best-fit profile (or the primary wedge if none is selected), selected signal labels, repository version and editable placeholders for deployment constraints and preferred next step. A second button copies the same summary as text. The panel states that nothing is transmitted until the user sends the email from their own client; the UI never calls a mail or CRM API.
 
 ### Procurement and deployment checklist
 
@@ -223,6 +245,14 @@ curl -s -X POST http://127.0.0.1:8000/v1/buyers/runbook \
   -d '{"signals": ["live-feeds"]}'
 ```
 
+An evidence request looks like this:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/v1/buyers/evidence \
+  -H 'Content-Type: application/json' \
+  -d '{"signals": ["standards"]}'
+```
+
 ---
 
 ## How sales conversations should use this
@@ -236,7 +266,7 @@ curl -s -X POST http://127.0.0.1:8000/v1/buyers/runbook \
 
 | Can say | Do not say |
 |---|---|
-| Public AGPL-3.0 repository with 811 tests and a measured 91.85% coverage result at v0.17.0 | Any named customer, contract, revenue or adoption figure |
+| Public AGPL-3.0 repository with 829 tests and a measured 91.97% coverage result at v0.18.0 | Any named customer, contract, revenue or adoption figure |
 | Illustrative scenario shows how time-to-parallel-contracts and growth rates are computed | That the scenario is traction or forecast |
 | Offline, self-contained console and server-side live-feed fetches | That the product is production multi-tenant, authenticated or persistent |
 | Proof points map to shipped endpoints/modules in this repository | Standards compliance beyond what `GET /v1/info` and the README list |
@@ -263,4 +293,4 @@ env -u PYTHONPATH .venv/bin/python -m pytest -q
 env -u PYTHONPATH .venv/bin/ruff check src/apex_isr tests/test_growth.py tests/test_landing.py
 ```
 
-Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load with triggers, evaluation, playbook and exclusions; buyer signal chips rank and reorder profiles with **Best fit** badges and clear correctly; the evaluation runbook loads its seven-step core, adds tailored steps in signal order and resets when signals clear; the best-fit and per-card buyer brief dialogs render matched or unranked markdown with a Blob download; the procurement checklist expands all seven checks; the illustrative measures and adoption milestones compute; span-derived contract-start growth works yearly and quarterly; a custom series recomputes; reset restores the scenario; and the view is included in the 320–1920 px overflow gate.
+Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load with triggers, evaluation, playbook and exclusions; buyer signal chips rank and reorder profiles with **Best fit** badges and clear correctly; the evaluation runbook loads its seven-step core, adds tailored steps in signal order and resets when signals clear; the evidence pack shows all nine claims, filters to one or five claims by selected signals, exposes copyable verification commands and resets; the contact draft carries the best-fit profile, selected labels and version; the best-fit and per-card buyer brief dialogs render matched or unranked markdown with a Blob download; the procurement checklist expands all seven checks; the illustrative measures and adoption milestones compute; span-derived contract-start growth works yearly and quarterly; a custom series recomputes; reset restores the scenario; and the view is included in the 320–1920 px overflow gate.

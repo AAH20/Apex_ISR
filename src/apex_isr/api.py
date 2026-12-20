@@ -23,6 +23,7 @@ from .landing import render_index
 from .live import LiveFeedError
 from .schemas import (
     BuyerBriefIn,
+    BuyerEvidenceIn,
     BuyerMatchIn,
     BuyerRunbookIn,
     ConjunctionIn,
@@ -109,6 +110,12 @@ def buyers_brief(payload: BuyerBriefIn) -> dict[str, Any]:
 def buyers_runbook(payload: BuyerRunbookIn) -> dict[str, Any]:
     """Build a signal-tailored evaluation runbook."""
     return _run(service.build_runbook, payload.signals)
+
+
+@app.post("/v1/buyers/evidence")
+def buyers_evidence(payload: BuyerEvidenceIn) -> dict[str, Any]:
+    """Return signal-level evidence tied to shipped artifacts and checks."""
+    return _run(service.build_evidence, payload.signals)
 
 
 @app.post("/v1/growth/analyze")

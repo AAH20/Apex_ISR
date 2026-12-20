@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import TypedDict
 
+from .evidence import build_evidence_pack
 from .icp import BUYER_SIGNALS, get_icp, match_profiles
 from .measures import get_measure
 from .runbook import build_evaluation_runbook
@@ -203,6 +204,21 @@ def build_buyer_brief(
         for command in step["commands"]:
             lines.extend(["", "```bash", command, "```"])
         lines.extend(["", f"Done when: {step['done_when']}"])
+    lines.extend(["", "## Evidence behind your signals"])
+    evidence = build_evidence_pack(selected, version=version)
+    for item in evidence["items"]:
+        lines.extend(
+            [
+                "",
+                f"### {item['signal_label']} — {item['claim']}",
+                "",
+                f"- Artifact: {item['artifact']}",
+                f"- Verify: {item['verify']}",
+                f"- Boundary: {item['boundary']}",
+            ]
+        )
+        for command in item["commands"]:
+            lines.extend(["", "```bash", command, "```"])
     lines.extend(["", "## Procurement and deployment checks"])
     lines.extend(
         f"- **{check.label}:** {check.detail}" for check in PROCUREMENT_CHECKS

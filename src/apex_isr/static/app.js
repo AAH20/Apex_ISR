@@ -127,6 +127,8 @@ const state = {
   buyerMatchToken: 0,
   runbookToken: 0,
   runbookBusy: false,
+  evidenceToken: 0,
+  evidenceBusy: false,
   briefUrl: '',
   growthBusy: false,
   growthUsingIllustrative: true,
@@ -2695,6 +2697,7 @@ function applyBuyerMatch(result) {
       ? `${state.buyers.icps.length} profiles · ranked by buyer fit`
       : `${state.buyers.icps.length} profiles · primary wedge first`;
   }
+  updateContactDraft();
   if (!summary) return;
   if (!selectedCount) {
     summary.textContent = 'Select one or more buyer signals to rank the profiles.';
@@ -2742,6 +2745,123 @@ function toggleBuyerSignal(signalId) {
   if (clear) clear.hidden = state.buyerSignals.length === 0;
   runBuyerMatch();
   loadRunbook();
+  loadEvidence();
+}
+
+const CONTACT_EMAIL = 'aah@a2zsoc.com';
+
+function buildContactDraft() {
+  const profiles = (state.buyers && state.buyers.icps) || [];
+  const bestCard = document.querySelector('#icp-grid .icp-card.is-best');
+  const bestId = bestCard ? bestCard.dataset.icpId : null;
+  const profile = profiles.find((icp) => icp.id === bestId) || profiles[0] || null;
+  const labels = new Map(
+    ((state.buyers && state.buyers.signals) || []).map((signal) => [signal.id, signal.label])
+  );
+  const selected = state.buyerSignals.map((id) => labels.get(id) || id);
+  const subject = `Apex ISR evaluation${profile ? ` — ${profile.name}` : ''}`;
+  const lines = [
+    'Hello,',
+    '',
+    profile
+      ? `I am evaluating Apex ISR against the "${profile.name}" profile.`
+      : 'I am evaluating Apex ISR.',
+    selected.length
+      ? `Selected buyer signals: ${selected.join(', ')}.`
+      : 'Buyer signals: none selected yet.',
+    state.version ? `Repository version reviewed: v${state.version}.` : '',
+    '',
+    'Deployment context or constraints:',
+    '- ',
+    '',
+    'Preferred next step:',
+    '- ',
+  ];
+  return { subject, body: lines.join('\n') };
+}
+
+function updateContactDraft() {
+  const anchor = q('buyer-contact');
+  if (!anchor) return;
+  const { subject, body } = buildContactDraft();
+  anchor.href = `mailto:${CONTACT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  const sub = q('contact-sub');
+  if (sub) {
+    const count = state.buyerSignals.length;
+    sub.textContent = count
+      ? `${count} selected signal${count === 1 ? '' : 's'} included in the draft`
+      : 'Draft opens in your email client';
+  }
+}
+
+async function copyEvaluationSummary() {
+  const status = q('contact-status');
+  const { subject, body } = buildContactDraft();
+  const text = `Subject: ${subject}\n\n${body}`;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (status) status.textContent = 'Evaluation summary copied.';
+    toast('Evaluation summary copied');
+  } catch {
+    if (status) status.textContent = 'Clipboard unavailable — select the summary text manually.';
+    toast('Clipboard unavailable', true);
+  }
+}
+
+function renderEvidence(data) {
+  const list = q('evidence-list');
+  const sub = q('evidence-sub');
+  if (!list) return;
+  const items = (data && data.items) || [];
+  const selected = (data && data.selected_signals) || [];
+  if (sub) {
+    const claimWord = items.length === 1 ? 'claim' : 'claims';
+    sub.textContent = selected.length
+      ? `${items.length} ${claimWord} · ${selected.length} selected signal${selected.length === 1 ? '' : 's'}`
+      : `${items.length} ${claimWord} · all signals`;
+  }
+  // Every field and command is escaped; commands remain plain text in data attributes.
+  list.innerHTML = items
+    .map((item) => {
+      const commands = (item.commands || [])
+        .map(
+          (command) =>
+            `<div class="runbook-command"><pre><code>${escapeHtml(command)}</code></pre><button class="btn btn-sm" type="button" data-copy-command="${escapeHtml(command)}">Copy</button></div>`
+        )
+        .join('');
+      return (
+        `<article class="evidence-item" data-evidence-id="${escapeHtml(item.id)}" data-evidence-signal="${escapeHtml(item.signal_id)}">` +
+        `<div class="evidence-head"><span class="badge evidence-signal">${escapeHtml(item.signal_label)}</span>` +
+        `<span class="evidence-order">Evidence ${String(item.order).padStart(2, '0')}</span></div>` +
+        `<p class="evidence-claim">${escapeHtml(item.claim)}</p>` +
+        `<dl class="evidence-facts">` +
+        `<div class="evidence-row"><dt>Artifact</dt><dd><code>${escapeHtml(item.artifact)}</code></dd></div>` +
+        `<div class="evidence-row"><dt>Verify</dt><dd>${escapeHtml(item.verify)}</dd></div>` +
+        `<div class="evidence-row"><dt>Boundary</dt><dd>${escapeHtml(item.boundary)}</dd></div>` +
+        `</dl>` +
+        (commands ? `<div class="evidence-cmds">${commands}</div>` : '') +
+        `</article>`
+      );
+    })
+    .join('');
+}
+
+async function loadEvidence() {
+  const token = ++state.evidenceToken;
+  const selected = state.buyerSignals.slice();
+  state.evidenceBusy = true;
+  try {
+    const result = await api('POST', '/v1/buyers/evidence', { signals: selected });
+    if (token !== state.evidenceToken) return;
+    renderEvidence(result);
+  } catch (error) {
+    if (token !== state.evidenceToken) return;
+    const sub = q('evidence-sub');
+    if (sub) sub.textContent = `evidence unavailable: ${error.message}`;
+    toast(`Evidence pack failed: ${error.message}`, true);
+  } finally {
+    if (token === state.evidenceToken) state.evidenceBusy = false;
+  }
 }
 
 function renderRunbook(data) {
@@ -2896,6 +3016,7 @@ function clearBuyerSignals() {
   state.buyerMatchToken += 1;
   applyBuyerMatch({ matches: [], selected_signals: [], best_profile_id: null });
   loadRunbook();
+  loadEvidence();
 }
 
 function renderGrowthMeasures(measures) {
@@ -3161,6 +3282,8 @@ async function loadBuyers() {
     renderBuyerSignals(data.signals || []);
     renderProcurement(data.procurement || []);
     loadRunbook();
+    loadEvidence();
+    updateContactDraft();
     renderGrowthMeasures(data.measures);
     if (!state.growthInitialized) {
       state.growthInitialized = true;
@@ -3205,6 +3328,17 @@ function setupBuyers() {
       if (button) copyCommand(button);
     });
   }
+  const evidenceList = q('evidence-list');
+  if (evidenceList) {
+    evidenceList.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-copy-command]');
+      if (button) copyCommand(button);
+    });
+  }
+  const contactCopy = q('contact-copy-btn');
+  if (contactCopy) contactCopy.addEventListener('click', copyEvaluationSummary);
+  const buyerContact = q('buyer-contact');
+  if (buyerContact) buyerContact.addEventListener('click', updateContactDraft);
   const fitBrief = q('fit-brief');
   if (fitBrief) {
     fitBrief.addEventListener('click', () => openBuyerBrief(fitBrief.dataset.briefId));

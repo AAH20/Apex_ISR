@@ -47,6 +47,7 @@ from .growth import (
     ContractSpan,
     build_buyer_brief,
     build_evaluation_runbook,
+    build_evidence_pack,
     contract_start_growth,
     growth_report,
     match_profiles,
@@ -58,6 +59,7 @@ __all__ = [
     "analyze_growth",
     "assess_threat",
     "build_brief",
+    "build_evidence",
     "build_runbook",
     "conjunction_from_states",
     "format_cot",
@@ -150,8 +152,9 @@ def get_info() -> dict[str, Any]:
             (
                 "Buyer-fit registry (ideal customer profiles, buyer-signal ranking), buyer "
                 "evaluation briefs, procurement checklist, signal-tailored evaluation "
-                "runbook, and contract-growth metrics (time to parallel contracts, adoption "
-                "milestones, manual or span-derived period/compound growth rates)"
+                "runbook, signal-level evidence pack and buyer contact draft, and "
+                "contract-growth metrics (time to parallel contracts, adoption milestones, "
+                "manual or span-derived period/compound growth rates)"
             ),
         ],
         "accuracy": {
@@ -240,6 +243,11 @@ def build_brief(profile_id: str, signals: list[str]) -> dict[str, Any]:
     """Build a markdown buyer evaluation brief for one ICP profile."""
     brief = build_buyer_brief(profile_id, signals, version=__version__)
     return {**brief, "coverage": _optional_float(brief["coverage"])}
+
+
+def build_evidence(signals: list[str]) -> dict[str, Any]:
+    """Build signal-level evidence linking buyer claims to shipped artifacts."""
+    return dict(build_evidence_pack(signals, version=__version__))
 
 
 def build_runbook(signals: list[str]) -> dict[str, Any]:
