@@ -24,6 +24,7 @@ from .live import LiveFeedError
 from .schemas import (
     BuyerBriefIn,
     BuyerMatchIn,
+    BuyerRunbookIn,
     ConjunctionIn,
     CoTIn,
     GrowthAnalyzeIn,
@@ -102,6 +103,12 @@ def buyers_match(payload: BuyerMatchIn) -> dict[str, Any]:
 def buyers_brief(payload: BuyerBriefIn) -> dict[str, Any]:
     """Build a markdown buyer evaluation brief for one profile."""
     return _run(service.build_brief, payload.profile_id, payload.signals)
+
+
+@app.post("/v1/buyers/runbook")
+def buyers_runbook(payload: BuyerRunbookIn) -> dict[str, Any]:
+    """Build a signal-tailored evaluation runbook."""
+    return _run(service.build_runbook, payload.signals)
 
 
 @app.post("/v1/growth/analyze")

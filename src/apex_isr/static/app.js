@@ -125,6 +125,8 @@ const state = {
   buyerSignals: [],
   buyerMatchBusy: false,
   buyerMatchToken: 0,
+  runbookToken: 0,
+  runbookBusy: false,
   briefUrl: '',
   growthBusy: false,
   growthUsingIllustrative: true,
@@ -2739,6 +2741,76 @@ function toggleBuyerSignal(signalId) {
   const clear = q('fit-clear');
   if (clear) clear.hidden = state.buyerSignals.length === 0;
   runBuyerMatch();
+  loadRunbook();
+}
+
+function renderRunbook(data) {
+  const list = q('runbook-steps');
+  const sub = q('runbook-sub');
+  if (!list) return;
+  const steps = (data && data.steps) || [];
+  const selected = (data && data.selected_signals) || [];
+  if (sub) {
+    sub.textContent = selected.length
+      ? `${steps.length} steps · tailored to ${selected.length} selected signal${selected.length === 1 ? '' : 's'}`
+      : `${steps.length} steps · core runbook`;
+  }
+  const signalLabels = new Map(
+    ((state.buyers && state.buyers.signals) || []).map((signal) => [signal.id, signal.label])
+  );
+  // Every field and command is escaped; commands remain plain text in data attributes.
+  list.innerHTML = steps
+    .map((step) => {
+      const focus = (step.focus_signals || []).map((id) => signalLabels.get(id) || id).join(', ');
+      const scopeLabel = step.scope === 'signal' ? `Selected: ${focus}` : 'Core';
+      const scopeClass = step.scope === 'signal' ? ' runbook-scope--signal' : '';
+      const commands = (step.commands || [])
+        .map(
+          (command) =>
+            `<div class="runbook-command"><pre><code>${escapeHtml(command)}</code></pre><button class="btn btn-sm" type="button" data-copy-command="${escapeHtml(command)}">Copy</button></div>`
+        )
+        .join('');
+      return (
+        `<li class="runbook-step" data-runbook-id="${escapeHtml(step.id)}" data-runbook-scope="${escapeHtml(step.scope)}">` +
+        `<div class="runbook-head"><span class="runbook-num">${String(step.order).padStart(2, '0')}</span>` +
+        `<h4 class="runbook-title">${escapeHtml(step.title)}</h4>` +
+        `<span class="badge runbook-scope${scopeClass}">${escapeHtml(scopeLabel)}</span></div>` +
+        `<p class="runbook-detail">${escapeHtml(step.detail)}</p>` +
+        (commands ? `<div class="runbook-cmds">${commands}</div>` : '') +
+        `<p class="runbook-done"><strong>Done when:</strong> ${escapeHtml(step.done_when)}</p>` +
+        `</li>`
+      );
+    })
+    .join('');
+}
+
+async function loadRunbook() {
+  const token = ++state.runbookToken;
+  const selected = state.buyerSignals.slice();
+  state.runbookBusy = true;
+  try {
+    const result = await api('POST', '/v1/buyers/runbook', { signals: selected });
+    if (token !== state.runbookToken) return;
+    renderRunbook(result);
+  } catch (error) {
+    if (token !== state.runbookToken) return;
+    const sub = q('runbook-sub');
+    if (sub) sub.textContent = `runbook unavailable: ${error.message}`;
+    toast(`Evaluation runbook failed: ${error.message}`, true);
+  } finally {
+    if (token === state.runbookToken) state.runbookBusy = false;
+  }
+}
+
+async function copyCommand(button) {
+  const command = button.dataset.copyCommand || '';
+  if (!command) return;
+  try {
+    await navigator.clipboard.writeText(command);
+    toast('Command copied');
+  } catch {
+    toast('Clipboard unavailable — select the command text manually.', true);
+  }
 }
 
 function renderProcurement(checks) {
@@ -2823,6 +2895,7 @@ function clearBuyerSignals() {
   if (clear) clear.hidden = true;
   state.buyerMatchToken += 1;
   applyBuyerMatch({ matches: [], selected_signals: [], best_profile_id: null });
+  loadRunbook();
 }
 
 function renderGrowthMeasures(measures) {
@@ -3087,6 +3160,7 @@ async function loadBuyers() {
     renderICPProfiles(data);
     renderBuyerSignals(data.signals || []);
     renderProcurement(data.procurement || []);
+    loadRunbook();
     renderGrowthMeasures(data.measures);
     if (!state.growthInitialized) {
       state.growthInitialized = true;
@@ -3122,6 +3196,13 @@ function setupBuyers() {
     grid.addEventListener('click', (event) => {
       const button = event.target.closest('button[data-brief-id]');
       if (button) openBuyerBrief(button.dataset.briefId);
+    });
+  }
+  const runbookSteps = q('runbook-steps');
+  if (runbookSteps) {
+    runbookSteps.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-copy-command]');
+      if (button) copyCommand(button);
     });
   }
   const fitBrief = q('fit-brief');

@@ -687,8 +687,32 @@ try {
     ),
     await evaluate("document.querySelectorAll('#buyer-signals .signal-chip').length + ' signal chips'")
   );
+  await waitFor(
+    "document.querySelectorAll('#runbook-steps .runbook-step').length === 7 && document.getElementById('runbook-sub').textContent.includes('7 steps · core runbook')",
+    'core evaluation runbook',
+    10000
+  );
+  check(
+    'evaluation runbook loads the core sequence',
+    await evaluate(
+      "document.querySelectorAll('#runbook-steps .runbook-step').length === 7 && document.querySelectorAll('#runbook-steps .runbook-step[data-runbook-scope=\"signal\"]').length === 0 && document.querySelector('#runbook-steps .runbook-step').dataset.runbookId === 'setup' && document.querySelector('#runbook-steps .runbook-step:last-child').dataset.runbookId === 'decision' && document.querySelector('#runbook-steps [data-runbook-id=\"setup\"]').textContent.includes('git clone https://github.com/AAH20/Apex_ISR.git') && document.querySelector('#runbook-steps [data-runbook-id=\"baseline\"]').textContent.includes('pytest -q') && document.querySelectorAll('#runbook-steps button[data-copy-command]').length >= 5 && document.getElementById('runbook-note').textContent.includes('not a support plan')"
+    ),
+    await evaluate("document.getElementById('runbook-sub').textContent")
+  );
   await evaluate("document.querySelector('#buyer-signals [data-signal-id=\"live-feeds\"]').click(); true");
   await waitFor("document.getElementById('fit-summary').textContent.includes('Best fit: Site, route and aviation risk teams')", 'buyer live-feeds match', 10000);
+  await waitFor(
+    "document.querySelectorAll('#runbook-steps .runbook-step').length === 8 && document.querySelector('#runbook-steps [data-runbook-id=\"live-public-feeds\"]')",
+    'signal-tailored evaluation runbook',
+    10000
+  );
+  check(
+    'selected signal adds a tailored runbook step',
+    await evaluate(
+      "document.querySelectorAll('#runbook-steps .runbook-step').length === 8 && document.querySelector('#runbook-steps [data-runbook-id=\"live-public-feeds\"]').dataset.runbookScope === 'signal' && document.querySelector('#runbook-steps [data-runbook-id=\"live-public-feeds\"]').textContent.includes('Selected: Live public feeds') && document.querySelector('#runbook-steps [data-runbook-id=\"live-public-feeds\"]').textContent.includes('/v1/live/hazards') && document.querySelector('#runbook-steps [data-runbook-id=\"live-public-feeds\"] button[data-copy-command]').dataset.copyCommand.includes('/v1/live/hazards') && document.getElementById('runbook-sub').textContent.includes('8 steps · tailored to 1 selected signal')"
+    ),
+    await evaluate("document.getElementById('runbook-sub').textContent")
+  );
   check(
     'buyer signal ranks and marks the best profile',
     await evaluate(
@@ -722,6 +746,18 @@ try {
     ),
     await evaluate("document.getElementById('fit-summary').textContent")
   );
+  await waitFor(
+    "document.querySelectorAll('#runbook-steps .runbook-step').length === 10 && document.querySelector('#runbook-steps [data-runbook-id=\"standards-outputs\"]')",
+    'multi-signal evaluation runbook',
+    10000
+  );
+  check(
+    'multiple signals build an ordered signal-tailored runbook',
+    await evaluate(
+      "document.querySelectorAll('#runbook-steps .runbook-step').length === 10 && document.querySelector('#runbook-steps [data-runbook-id=\"offline-console\"]').textContent.includes('Disconnect networking') && document.querySelector('#runbook-steps [data-runbook-id=\"standards-outputs\"]').textContent.includes('apex-isr cot --uid TRK-1') && document.querySelector('#runbook-steps [data-runbook-id=\"standards-outputs\"] .runbook-num').textContent === '06' && document.querySelector('#runbook-steps [data-runbook-id=\"live-public-feeds\"] .runbook-num').textContent === '07' && document.getElementById('runbook-sub').textContent.includes('10 steps · tailored to 3 selected signals')"
+    ),
+    await evaluate("document.getElementById('runbook-sub').textContent")
+  );
   await evaluate("document.getElementById('fit-clear').click(); true");
   await waitFor("document.getElementById('fit-summary').textContent.includes('Select one or more buyer signals')", 'buyer signals clear', 10000);
   check(
@@ -730,6 +766,18 @@ try {
       "document.querySelectorAll('#buyer-signals .signal-chip[aria-pressed=\"true\"]').length === 0 && document.querySelectorAll('#icp-grid .is-best').length === 0 && document.querySelectorAll('#icp-grid .icp-match-badge:not([hidden])').length === 0 && document.querySelectorAll('#icp-grid .icp-best-badge:not([hidden])').length === 0 && document.querySelector('#icp-grid .icp-card').dataset.icpId === 'ssa-cells' && document.getElementById('fit-clear').hidden === true && document.getElementById('fit-brief').hidden === true"
     ),
     await evaluate("document.getElementById('fit-summary').textContent")
+  );
+  await waitFor(
+    "document.querySelectorAll('#runbook-steps .runbook-step').length === 7 && document.getElementById('runbook-sub').textContent.includes('7 steps · core runbook')",
+    'runbook reset after clearing signals',
+    10000
+  );
+  check(
+    'clearing signals restores the core runbook',
+    await evaluate(
+      "document.querySelectorAll('#runbook-steps .runbook-step').length === 7 && document.querySelectorAll('#runbook-steps .runbook-step[data-runbook-scope=\"signal\"]').length === 0 && !document.querySelector('#runbook-steps [data-runbook-id=\"offline-console\"]') && document.getElementById('runbook-sub').textContent.includes('7 steps · core runbook')"
+    ),
+    await evaluate("document.getElementById('runbook-sub').textContent")
   );
   await evaluate("document.querySelector('#icp-grid [data-brief-id=\"ssa-cells\"]').click(); true");
   await waitFor(
@@ -760,7 +808,16 @@ try {
   await shot('07b-buyers-1440');
   await evaluate("document.querySelector('#buyer-signals [data-signal-id=\"live-feeds\"]').click(); true");
   await waitFor("document.getElementById('fit-summary').textContent.includes('Best fit: Site, route and aviation risk teams')", 'buyer live-feeds match restored', 10000);
+  await waitFor(
+    "document.querySelectorAll('#runbook-steps .runbook-step').length === 8 && document.querySelector('#runbook-steps [data-runbook-id=\"live-public-feeds\"]')",
+    'runbook restored with live-feeds',
+    10000
+  );
   await shot('07b2-buyers-fit-1440');
+  await evaluate("(() => { const el = document.getElementById('runbook-title'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 78); return true; })()");
+  await sleep(180);
+  await shot('07g-evaluation-runbook-1440');
+  await evaluate("window.scrollTo(0, 0); true");
   await evaluate("document.getElementById('fit-clear').click(); true");
   await evaluate(
     "(() => { const el = document.getElementById('growth-period'); el.value = 'quarter'; el.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('growth-form').requestSubmit(); return true; })()"

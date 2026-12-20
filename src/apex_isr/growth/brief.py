@@ -13,6 +13,7 @@ from typing import TypedDict
 
 from .icp import BUYER_SIGNALS, get_icp, match_profiles
 from .measures import get_measure
+from .runbook import build_evaluation_runbook
 
 _PRIORITY_LABELS = {
     "primary": "Primary wedge",
@@ -193,9 +194,16 @@ def build_buyer_brief(
                 "result is asserted in this brief."
             ),
             "",
-            "## Procurement and deployment checks",
+            "## Suggested evaluation runbook",
         ]
     )
+    runbook = build_evaluation_runbook(selected, version=version)
+    for step in runbook["steps"]:
+        lines.extend(["", f"### {step['order']}. {step['title']}", "", step["detail"]])
+        for command in step["commands"]:
+            lines.extend(["", "```bash", command, "```"])
+        lines.extend(["", f"Done when: {step['done_when']}"])
+    lines.extend(["", "## Procurement and deployment checks"])
     lines.extend(
         f"- **{check.label}:** {check.detail}" for check in PROCUREMENT_CHECKS
     )

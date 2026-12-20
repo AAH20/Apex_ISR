@@ -156,6 +156,16 @@ class BuyerBriefIn(BaseModel):
     )
 
 
+class BuyerRunbookIn(BaseModel):
+    """Request for a signal-tailored evaluation runbook."""
+
+    signals: list[str] = Field(
+        default_factory=list,
+        max_length=20,
+        description="Buyer signal ids from GET /v1/buyers",
+    )
+
+
 class GrowthAnalyzeIn(BaseModel):
     """Request for time-to-parallel-contracts and growth-rate metrics."""
 

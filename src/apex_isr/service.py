@@ -46,6 +46,7 @@ from .growth import (
     PROCUREMENT_CHECKS,
     ContractSpan,
     build_buyer_brief,
+    build_evaluation_runbook,
     contract_start_growth,
     growth_report,
     match_profiles,
@@ -57,6 +58,7 @@ __all__ = [
     "analyze_growth",
     "assess_threat",
     "build_brief",
+    "build_runbook",
     "conjunction_from_states",
     "format_cot",
     "get_buyers",
@@ -147,9 +149,9 @@ def get_info() -> dict[str, Any]:
             ),
             (
                 "Buyer-fit registry (ideal customer profiles, buyer-signal ranking), buyer "
-                "evaluation briefs and procurement checklist, and contract-growth metrics "
-                "(time to parallel contracts, adoption milestones, manual or span-derived "
-                "period/compound growth rates)"
+                "evaluation briefs, procurement checklist, signal-tailored evaluation "
+                "runbook, and contract-growth metrics (time to parallel contracts, adoption "
+                "milestones, manual or span-derived period/compound growth rates)"
             ),
         ],
         "accuracy": {
@@ -238,6 +240,11 @@ def build_brief(profile_id: str, signals: list[str]) -> dict[str, Any]:
     """Build a markdown buyer evaluation brief for one ICP profile."""
     brief = build_buyer_brief(profile_id, signals, version=__version__)
     return {**brief, "coverage": _optional_float(brief["coverage"])}
+
+
+def build_runbook(signals: list[str]) -> dict[str, Any]:
+    """Build a signal-tailored evaluation runbook from shipped commands."""
+    return dict(build_evaluation_runbook(signals, version=__version__))
 
 
 def _parse_utc_naive(value: str, field_name: str) -> datetime:

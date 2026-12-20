@@ -1,11 +1,12 @@
 # Buyer fit, contract timing and growth
 
 This document accompanies the **Who it's for** console view (`GET /` → Market → Who it's for)
-and its four API endpoints:
+and its five API endpoints:
 
 - `GET /v1/buyers` returns the ideal-customer-profile registry, buyer signals, procurement checklist and growth measure definitions.
 - `POST /v1/buyers/match` ranks the profiles against selected buyer signals.
 - `POST /v1/buyers/brief` builds a deterministic markdown buyer evaluation brief for one profile, optionally with selected signals.
+- `POST /v1/buyers/runbook` builds a signal-tailored evaluation runbook from shipped commands.
 - `POST /v1/growth/analyze` computes contract timing and growth metrics for caller-supplied spans and counts.
 
 The registry is the single source of truth. The console fetches it; it does not keep a second copy of the profiles, formulas or counts. No customer names, contracts, revenue or adoption results are stored in this repository. The workbench loads an explicitly labelled **illustrative scenario** with generic `Customer A`–`Customer D` labels.
@@ -74,6 +75,23 @@ The brief is built from the same registries, not from a second copy of the conte
 - an explicit illustrative-only / no customer-claim line.
 
 Each profile card has a **Buyer brief** button; when signals are selected, a matching **Open best-fit brief** button also appears. The dialog labels the preview as **Markdown source**, keeps the full brief in a scrollable pane, and offers **Copy markdown** and **Download .md** (`apex-isr-buyer-brief-<profile>.md`, generated as a browser Blob with no upload).
+
+### Suggested evaluation runbook
+
+`POST /v1/buyers/runbook` accepts `{ "signals": [...] }` (validated against the same signal registry; unknown ids return HTTP 422) and returns `version`, `selected_signals`, `step_count` and ordered `steps`, each with `order`, `id`, `title`, `scope`, `focus_signals`, `detail`, `commands` and `done_when`.
+
+The core sequence has seven steps: install, offline tests, start the API, inspect the buyer-fit registry, exercise the growth workbench, generate a buyer brief and decide against explicit exit criteria. Each selected buyer signal adds its matching step ahead of the workbench step, in signal-registry order:
+
+| Signal | Added step | Shipped surface exercised |
+|---|---|---|
+| `offline` | Verify the offline console and bundled data | Console + bundled assets with networking disabled |
+| `standards` | Inspect standards-shaped outputs | `apex-isr cot`, `POST /v1/conjunction` (CDM/KVN) |
+| `embed` | Exercise the integration surfaces | OpenAPI schema, `apex-isr mcp` |
+| `live-feeds` | Query live public feeds and inspect source status | `/v1/live/hazards`, `/v1/live/aviation` |
+| `multi-site` | Compare a second site or mission context | Coordinate-scoped `/v1/live/aviation` query |
+| `research` | Inspect and reproduce numerical evidence | Focused tests, `scripts/validate_vallado.py` |
+
+The console renders this as a **Suggested evaluation runbook** panel below the profiles. It loads the seven-step core sequence, updates when signals are selected or cleared, marks tailored steps with a **Selected: <signal>** badge and shows **Copy** buttons for every command. The brief includes the same runbook in its markdown and the panel states explicitly that it is not a support plan, SLA or production-readiness claim.
 
 ### Procurement and deployment checklist
 
@@ -197,6 +215,14 @@ curl -s -X POST http://127.0.0.1:8000/v1/buyers/brief \
   -d '{"profile_id": "ssa-cells", "signals": ["offline", "standards"]}'
 ```
 
+A runbook request looks like this:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/v1/buyers/runbook \
+  -H 'Content-Type: application/json' \
+  -d '{"signals": ["live-feeds"]}'
+```
+
 ---
 
 ## How sales conversations should use this
@@ -210,7 +236,7 @@ curl -s -X POST http://127.0.0.1:8000/v1/buyers/brief \
 
 | Can say | Do not say |
 |---|---|
-| Public AGPL-3.0 repository with 794 tests and a measured 91.71% coverage result at v0.16.0 | Any named customer, contract, revenue or adoption figure |
+| Public AGPL-3.0 repository with 811 tests and a measured 91.85% coverage result at v0.17.0 | Any named customer, contract, revenue or adoption figure |
 | Illustrative scenario shows how time-to-parallel-contracts and growth rates are computed | That the scenario is traction or forecast |
 | Offline, self-contained console and server-side live-feed fetches | That the product is production multi-tenant, authenticated or persistent |
 | Proof points map to shipped endpoints/modules in this repository | Standards compliance beyond what `GET /v1/info` and the README list |
@@ -237,4 +263,4 @@ env -u PYTHONPATH .venv/bin/python -m pytest -q
 env -u PYTHONPATH .venv/bin/ruff check src/apex_isr tests/test_growth.py tests/test_landing.py
 ```
 
-Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load with triggers, evaluation, playbook and exclusions; buyer signal chips rank and reorder profiles with **Best fit** badges and clear correctly; the best-fit and per-card buyer brief dialogs render matched or unranked markdown with a Blob download; the procurement checklist expands all seven checks; the illustrative measures and adoption milestones compute; span-derived contract-start growth works yearly and quarterly; a custom series recomputes; reset restores the scenario; and the view is included in the 320–1920 px overflow gate.
+Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load with triggers, evaluation, playbook and exclusions; buyer signal chips rank and reorder profiles with **Best fit** badges and clear correctly; the evaluation runbook loads its seven-step core, adds tailored steps in signal order and resets when signals clear; the best-fit and per-card buyer brief dialogs render matched or unranked markdown with a Blob download; the procurement checklist expands all seven checks; the illustrative measures and adoption milestones compute; span-derived contract-start growth works yearly and quarterly; a custom series recomputes; reset restores the scenario; and the view is included in the 320–1920 px overflow gate.
