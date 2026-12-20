@@ -1,10 +1,11 @@
 # Buyer fit, contract timing and growth
 
 This document accompanies the **Who it's for** console view (`GET /` → Market → Who it's for)
-and its three API endpoints:
+and its four API endpoints:
 
-- `GET /v1/buyers` returns the ideal-customer-profile registry, buyer signals and the growth measure definitions.
+- `GET /v1/buyers` returns the ideal-customer-profile registry, buyer signals, procurement checklist and growth measure definitions.
 - `POST /v1/buyers/match` ranks the profiles against selected buyer signals.
+- `POST /v1/buyers/brief` builds a deterministic markdown buyer evaluation brief for one profile, optionally with selected signals.
 - `POST /v1/growth/analyze` computes contract timing and growth metrics for caller-supplied spans and counts.
 
 The registry is the single source of truth. The console fetches it; it does not keep a second copy of the profiles, formulas or counts. No customer names, contracts, revenue or adoption results are stored in this repository. The workbench loads an explicitly labelled **illustrative scenario** with generic `Customer A`–`Customer D` labels.
@@ -58,6 +59,35 @@ Each profile also carries four buyer-motion fields, all rendered in the console 
 | `research` | Research and reproducibility | Research labs |
 
 `POST /v1/buyers/match` accepts `{ "signals": [...] }`, rejects unknown ids with HTTP 422, and returns `best_profile_id` plus every profile ranked by matched-signal count, then priority and declared order. Coverage is `matched_count / selected_count`. The console renders the signals as toggle chips; selecting any signal reorders the cards with the best fit first, adds a **Best fit** badge and `N/M signals` badge, and updates the summary line. Clearing signals restores the declared ordering.
+
+### Buyer evaluation brief
+
+`POST /v1/buyers/brief` accepts `{ "profile_id": "ssa-cells", "signals": ["offline"] }` and returns `profile_id`, `profile_name`, `title`, `priority`, `selected_signals`, `matched_signals`, `matched_count`, `coverage` and a complete `markdown` brief. Unknown profile ids or signal ids return HTTP 422.
+
+The brief is built from the same registries, not from a second copy of the content. Its sections are:
+
+- priority, fit count and coverage from the selected signals (or `none selected (profile unranked)`);
+- who, job, pain, buying triggers, question → evidence evaluation rows, shipped proof points, first value, entry path and expansion playbook;
+- **Not a fit** exclusions;
+- both growth-measure definitions, formulas and edge cases;
+- the procurement and deployment checks below;
+- an explicit illustrative-only / no customer-claim line.
+
+Each profile card has a **Buyer brief** button; when signals are selected, a matching **Open best-fit brief** button also appears. The dialog labels the preview as **Markdown source**, keeps the full brief in a scrollable pane, and offers **Copy markdown** and **Download .md** (`apex-isr-buyer-brief-<profile>.md`, generated as a browser Blob with no upload).
+
+### Procurement and deployment checklist
+
+The same seven checks are returned by `GET /v1/buyers` under `procurement` and shown in a collapsible panel below the profile cards:
+
+| Label | Fact |
+|---|---|
+| Licence | AGPL-3.0; public, inspectable source |
+| Runtime | Python 3.10–3.12; numpy + sgp4; FastAPI for HTTP |
+| Deployment | Docker image or `apex-isr serve`; self-contained console with optional live feeds |
+| Data | Bundled CelesTrak snapshot plus server-side public feeds with per-source status |
+| Interfaces | HTTP API/OpenAPI schema, Python library, CLI and MCP stdio server |
+| Outputs | CDM and CCSDS-style text/KVN, CoT v2.0 XML, JSON and the self-contained console |
+| Not included | Authentication, persistent storage, multi-tenancy, classified network access, operational tasking or surveillance |
 
 ---
 
@@ -159,6 +189,14 @@ curl -s -X POST http://127.0.0.1:8000/v1/buyers/match \
   -d '{"signals": ["offline", "standards"]}'
 ```
 
+A buyer brief request looks like this:
+
+```bash
+curl -s -X POST http://127.0.0.1:8000/v1/buyers/brief \
+  -H 'Content-Type: application/json' \
+  -d '{"profile_id": "ssa-cells", "signals": ["offline", "standards"]}'
+```
+
 ---
 
 ## How sales conversations should use this
@@ -172,7 +210,7 @@ curl -s -X POST http://127.0.0.1:8000/v1/buyers/match \
 
 | Can say | Do not say |
 |---|---|
-| Public AGPL-3.0 repository with 778 tests and a measured 91.60% coverage result at v0.15.0 | Any named customer, contract, revenue or adoption figure |
+| Public AGPL-3.0 repository with 794 tests and a measured 91.71% coverage result at v0.16.0 | Any named customer, contract, revenue or adoption figure |
 | Illustrative scenario shows how time-to-parallel-contracts and growth rates are computed | That the scenario is traction or forecast |
 | Offline, self-contained console and server-side live-feed fetches | That the product is production multi-tenant, authenticated or persistent |
 | Proof points map to shipped endpoints/modules in this repository | Standards compliance beyond what `GET /v1/info` and the README list |
@@ -199,4 +237,4 @@ env -u PYTHONPATH .venv/bin/python -m pytest -q
 env -u PYTHONPATH .venv/bin/ruff check src/apex_isr tests/test_growth.py tests/test_landing.py
 ```
 
-Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load with triggers, evaluation, playbook and exclusions; buyer signal chips rank and reorder profiles with **Best fit** badges and clear correctly; the illustrative measures and adoption milestones compute; span-derived contract-start growth works yearly and quarterly; a custom series recomputes; reset restores the scenario; and the view is included in the 320–1920 px overflow gate.
+Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load with triggers, evaluation, playbook and exclusions; buyer signal chips rank and reorder profiles with **Best fit** badges and clear correctly; the best-fit and per-card buyer brief dialogs render matched or unranked markdown with a Blob download; the procurement checklist expands all seven checks; the illustrative measures and adoption milestones compute; span-derived contract-start growth works yearly and quarterly; a custom series recomputes; reset restores the scenario; and the view is included in the 320–1920 px overflow gate.

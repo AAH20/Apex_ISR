@@ -43,7 +43,9 @@ from .growth import (
     BUYER_SIGNALS,
     GROWTH_MEASURES,
     ICPS,
+    PROCUREMENT_CHECKS,
     ContractSpan,
+    build_buyer_brief,
     contract_start_growth,
     growth_report,
     match_profiles,
@@ -54,6 +56,7 @@ __all__ = [
     "SGP4Error",
     "analyze_growth",
     "assess_threat",
+    "build_brief",
     "conjunction_from_states",
     "format_cot",
     "get_buyers",
@@ -143,9 +146,10 @@ def get_info() -> dict[str, Any]:
                 "GeoConfirmed + GDELT (+ optional UCDP), USGS + NASA EONET + GDACS + NOAA NHC + WHO"
             ),
             (
-                "Buyer-fit registry (ideal customer profiles, buyer-signal ranking) and "
-                "contract-growth metrics (time to parallel contracts, adoption milestones, "
-                "manual or span-derived period/compound growth rates)"
+                "Buyer-fit registry (ideal customer profiles, buyer-signal ranking), buyer "
+                "evaluation briefs and procurement checklist, and contract-growth metrics "
+                "(time to parallel contracts, adoption milestones, manual or span-derived "
+                "period/compound growth rates)"
             ),
         ],
         "accuracy": {
@@ -192,6 +196,10 @@ def get_buyers() -> dict[str, Any]:
             {"id": signal.id, "label": signal.label, "detail": signal.detail}
             for signal in BUYER_SIGNALS
         ],
+        "procurement": [
+            {"id": check.id, "label": check.label, "detail": check.detail}
+            for check in PROCUREMENT_CHECKS
+        ],
         "measures": [
             {
                 "id": measure.id,
@@ -224,6 +232,12 @@ def match_buyers(signals: list[str]) -> dict[str, Any]:
             for match in matches
         ],
     }
+
+
+def build_brief(profile_id: str, signals: list[str]) -> dict[str, Any]:
+    """Build a markdown buyer evaluation brief for one ICP profile."""
+    brief = build_buyer_brief(profile_id, signals, version=__version__)
+    return {**brief, "coverage": _optional_float(brief["coverage"])}
 
 
 def _parse_utc_naive(value: str, field_name: str) -> datetime:

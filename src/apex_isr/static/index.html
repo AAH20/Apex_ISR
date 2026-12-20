@@ -907,11 +907,21 @@
             <div class="buyer-fit-head">
               <h3 class="buyer-fit-title" id="fit-title">Find your fit</h3>
               <span class="fit-summary" id="fit-summary" role="status">Select one or more buyer signals to rank the profiles.</span>
+              <button class="btn btn-sm" type="button" id="fit-brief" hidden>Open best-fit brief</button>
               <button class="btn btn-sm" type="button" id="fit-clear" hidden>Clear signals</button>
             </div>
             <div id="buyer-signals" class="signal-chips" role="group" aria-label="Buyer signals"></div>
           </div>
           <div class="icp-grid" id="icp-grid"></div>
+          <details class="panel panel--inset procurement-panel" id="buyer-procurement">
+            <summary>
+              <span class="panel-title">Procurement &amp; deployment checklist</span>
+              <span class="panel-sub" id="procurement-count">loading</span>
+            </summary>
+            <div class="panel-body">
+              <dl class="icp-facts procurement-list" id="procurement-list"></dl>
+            </div>
+          </details>
         </div>
       </section>
 
@@ -1055,6 +1065,25 @@
     <div class="shortcuts-row"><span>Select the hovered marker</span><span class="shortcut-keys"><kbd>Enter</kbd><span class="shortcut-or">/</span><kbd>Space</kbd></span></div>
     <p class="hint">Click or focus the globe with Tab to use the shortcuts above.</p>
   </div>
+</dialog>
+
+<dialog class="shortcuts buyer-brief" id="buyer-brief" aria-labelledby="buyer-brief-title">
+  <header class="shortcuts-head">
+    <div>
+      <h2 class="panel-title" id="buyer-brief-title">Buyer evaluation brief</h2>
+      <span class="panel-sub" id="buyer-brief-meta">Built from the public registry</span>
+    </div>
+    <button class="btn btn-sm" type="button" id="buyer-brief-close">Close</button>
+  </header>
+  <p class="buyer-brief-hint" id="buyer-brief-hint">Markdown source · scroll the preview for the full brief · copy or download for all sections.</p>
+  <div class="buyer-brief-body">
+    <pre class="buyer-brief-text" id="buyer-brief-text" tabindex="0"></pre>
+  </div>
+  <footer class="buyer-brief-actions">
+    <button class="btn btn-primary btn-sm" type="button" id="brief-copy">Copy markdown</button>
+    <a class="btn btn-sm" id="brief-download" download="apex-isr-buyer-brief.md" href="#">Download .md</a>
+    <span class="hint" id="brief-status" role="status">No customer, contract or revenue claim is included.</span>
+  </footer>
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>

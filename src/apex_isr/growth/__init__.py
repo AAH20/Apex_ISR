@@ -4,6 +4,7 @@ The registries in this package are the single source of truth for the
 "Who it's for" console view and /v1/buyers + /v1/growth/analyze.
 """
 
+from .brief import PROCUREMENT_CHECKS, BuyerBrief, ProcurementCheck, build_buyer_brief
 from .icp import (
     BUYER_SIGNALS,
     ICPS,
@@ -35,6 +36,8 @@ __all__ = [
     "BUYER_SIGNALS",
     "GROWTH_MEASURES",
     "ICPS",
+    "PROCUREMENT_CHECKS",
+    "BuyerBrief",
     "BuyerSignal",
     "ContractSpan",
     "ContractStartPoint",
@@ -47,7 +50,9 @@ __all__ = [
     "ParallelContractsReport",
     "ParallelCustomer",
     "ParallelMilestone",
+    "ProcurementCheck",
     "annualise",
+    "build_buyer_brief",
     "compound_growth_rate",
     "contract_start_growth",
     "get_icp",

@@ -696,6 +696,23 @@ try {
     ),
     await evaluate("document.getElementById('fit-summary').textContent")
   );
+  await evaluate("document.getElementById('fit-brief').click(); true");
+  await waitFor(
+    "document.getElementById('buyer-brief').open && document.getElementById('buyer-brief-title').textContent.includes('Site, route and aviation risk teams')",
+    'best-fit buyer brief dialog',
+    10000
+  );
+  await sleep(150);
+  await shot('07e-buyer-brief-1440');
+  check(
+    'best-fit buyer brief opens with matched signal context',
+    await evaluate(
+      "document.getElementById('buyer-brief-text').textContent.startsWith('# Buyer evaluation brief — Site, route and aviation risk teams') && document.getElementById('buyer-brief-text').textContent.includes('Matched signals: Live public feeds') && document.getElementById('buyer-brief-text').textContent.includes('1 of 1 selected signals matched (100.0%)') && document.getElementById('buyer-brief-text').textContent.includes('AGPL-3.0') && document.getElementById('buyer-brief-meta').textContent.includes('1/1 selected signals matched') && document.getElementById('brief-download').href.startsWith('blob:') && document.getElementById('brief-download').download === 'apex-isr-buyer-brief-site-risk.md' && document.getElementById('fit-brief').hidden === false && document.getElementById('buyer-brief-hint').textContent.includes('Markdown source')"
+    ),
+    await evaluate("document.getElementById('buyer-brief-meta').textContent")
+  );
+  await evaluate("document.getElementById('buyer-brief-close').click(); true");
+  await waitFor("!document.getElementById('buyer-brief').open", 'buyer brief close', 10000);
   await evaluate("document.querySelector('#buyer-signals [data-signal-id=\"offline\"]').click(); document.querySelector('#buyer-signals [data-signal-id=\"standards\"]').click(); true");
   await waitFor("document.getElementById('fit-summary').textContent.includes('Best fit: Allied space-domain awareness cells')", 'buyer multi-signal match', 10000);
   check(
@@ -710,10 +727,36 @@ try {
   check(
     'clearing buyer signals resets match state',
     await evaluate(
-      "document.querySelectorAll('#buyer-signals .signal-chip[aria-pressed=\"true\"]').length === 0 && document.querySelectorAll('#icp-grid .is-best').length === 0 && document.querySelectorAll('#icp-grid .icp-match-badge:not([hidden])').length === 0 && document.querySelectorAll('#icp-grid .icp-best-badge:not([hidden])').length === 0 && document.querySelector('#icp-grid .icp-card').dataset.icpId === 'ssa-cells' && document.getElementById('fit-clear').hidden === true"
+      "document.querySelectorAll('#buyer-signals .signal-chip[aria-pressed=\"true\"]').length === 0 && document.querySelectorAll('#icp-grid .is-best').length === 0 && document.querySelectorAll('#icp-grid .icp-match-badge:not([hidden])').length === 0 && document.querySelectorAll('#icp-grid .icp-best-badge:not([hidden])').length === 0 && document.querySelector('#icp-grid .icp-card').dataset.icpId === 'ssa-cells' && document.getElementById('fit-clear').hidden === true && document.getElementById('fit-brief').hidden === true"
     ),
     await evaluate("document.getElementById('fit-summary').textContent")
   );
+  await evaluate("document.querySelector('#icp-grid [data-brief-id=\"ssa-cells\"]').click(); true");
+  await waitFor(
+    "document.getElementById('buyer-brief').open && document.getElementById('buyer-brief-title').textContent.includes('Allied space-domain awareness cells')",
+    'profile card buyer brief',
+    10000
+  );
+  check(
+    'profile card brief opens unranked without selected signals',
+    await evaluate(
+      "document.getElementById('buyer-brief-text').textContent.startsWith('# Buyer evaluation brief — Allied space-domain awareness cells') && document.getElementById('buyer-brief-text').textContent.includes('Fit signals: none selected (profile unranked)') && document.getElementById('buyer-brief-meta').textContent.includes('no signals selected') && document.getElementById('brief-download').download === 'apex-isr-buyer-brief-ssa-cells.md'"
+    ),
+    await evaluate("document.getElementById('buyer-brief-meta').textContent")
+  );
+  await evaluate("document.getElementById('buyer-brief-close').click(); document.getElementById('buyer-procurement').open = true; true");
+  await waitFor("!document.getElementById('buyer-brief').open", 'card buyer brief close', 10000);
+  check(
+    'procurement checklist lists seven buyer diligence checks',
+    await evaluate(
+      "document.querySelectorAll('#procurement-list .icp-row').length === 7 && document.getElementById('procurement-count').textContent.includes('7 checks') && document.getElementById('procurement-list').textContent.includes('AGPL-3.0') && document.getElementById('procurement-list').textContent.includes('Not included') && document.getElementById('procurement-list').textContent.includes('multi-tenancy')"
+    ),
+    await evaluate("document.getElementById('procurement-count').textContent")
+  );
+  await evaluate("document.getElementById('buyer-procurement').scrollIntoView({ block: 'center' }); true");
+  await sleep(150);
+  await shot('07f-procurement-1440');
+  await evaluate("document.getElementById('buyer-procurement').open = false; window.scrollTo(0, 0); true");
   await shot('07b-buyers-1440');
   await evaluate("document.querySelector('#buyer-signals [data-signal-id=\"live-feeds\"]').click(); true");
   await waitFor("document.getElementById('fit-summary').textContent.includes('Best fit: Site, route and aviation risk teams')", 'buyer live-feeds match restored', 10000);

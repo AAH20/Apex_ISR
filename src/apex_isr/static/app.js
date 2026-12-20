@@ -125,6 +125,7 @@ const state = {
   buyerSignals: [],
   buyerMatchBusy: false,
   buyerMatchToken: 0,
+  briefUrl: '',
   growthBusy: false,
   growthUsingIllustrative: true,
   growthInitialized: false,
@@ -2617,6 +2618,7 @@ function renderICPProfiles(data) {
         `<div class="icp-row"><dt>Playbook</dt><dd><ul class="icp-list icp-playbook">${playbook}</ul></dd></div>` +
         `<div class="icp-row"><dt>Not a fit</dt><dd><p class="icp-disqualifier">${escapeHtml(icp.disqualifier)}</p></dd></div>` +
         `</dl></details></dd></div>` +
+        `<div class="icp-actions"><button class="btn btn-sm" type="button" data-brief-id="${escapeHtml(icp.id)}">Buyer brief</button></div>` +
         `</dl></article>`
       );
     })
@@ -2680,6 +2682,12 @@ function applyBuyerMatch(result) {
   }
   const summary = q('fit-summary');
   const count = q('icp-count');
+  const fitBrief = q('fit-brief');
+  if (fitBrief) {
+    fitBrief.hidden = !bestId;
+    if (bestId) fitBrief.dataset.briefId = bestId;
+    else delete fitBrief.dataset.briefId;
+  }
   if (count && state.buyers) {
     count.textContent = selectedCount
       ? `${state.buyers.icps.length} profiles · ranked by buyer fit`
@@ -2689,9 +2697,8 @@ function applyBuyerMatch(result) {
   if (!selectedCount) {
     summary.textContent = 'Select one or more buyer signals to rank the profiles.';
   } else if (best) {
-    const profileWord = matchedProfiles === 1 ? 'profile' : 'profiles';
     const verb = matchedProfiles === 1 ? 'matches' : 'match';
-    summary.textContent = `Best fit: ${best.name} · ${matchedProfiles} of ${cards.length} ${profileWord} ${verb} at least one signal`;
+    summary.textContent = `Best fit: ${best.name} · ${matchedProfiles} of ${cards.length} profiles ${verb} at least one signal`;
   } else {
     summary.textContent = 'No profile matches the selected signals.';
   }
@@ -2732,6 +2739,79 @@ function toggleBuyerSignal(signalId) {
   const clear = q('fit-clear');
   if (clear) clear.hidden = state.buyerSignals.length === 0;
   runBuyerMatch();
+}
+
+function renderProcurement(checks) {
+  const list = q('procurement-list');
+  const count = q('procurement-count');
+  if (!list) return;
+  if (count) count.textContent = `${checks.length} checks · unclassified-only`;
+  // Every check label and detail comes from the API registry and is escaped.
+  list.innerHTML = (checks || [])
+    .map(
+      (check) =>
+        `<div class="icp-row"><dt>${escapeHtml(check.label)}</dt><dd>${escapeHtml(check.detail)}</dd></div>`
+    )
+    .join('');
+}
+
+async function openBuyerBrief(profileId) {
+  const dialog = q('buyer-brief');
+  const status = q('brief-status');
+  if (!dialog || !profileId) return;
+  if (status) status.textContent = 'Building brief from the public registry…';
+  try {
+    const result = await api('POST', '/v1/buyers/brief', {
+      profile_id: profileId,
+      signals: state.buyerSignals.slice(),
+    });
+    q('buyer-brief-title').textContent = result.title;
+    const selectedCount = (result.selected_signals || []).length;
+    const meta = q('buyer-brief-meta');
+    if (meta) {
+      meta.textContent = selectedCount
+        ? `${result.profile_name} · ${result.matched_count}/${selectedCount} selected signals matched`
+        : `${result.profile_name} · no signals selected`;
+    }
+    const text = q('buyer-brief-text');
+    text.textContent = result.markdown;
+    text.scrollTop = 0;
+    if (state.briefUrl) URL.revokeObjectURL(state.briefUrl);
+    const blob = new Blob([`${result.markdown}\n`], { type: 'text/markdown;charset=utf-8' });
+    state.briefUrl = URL.createObjectURL(blob);
+    const download = q('brief-download');
+    if (download) {
+      download.href = state.briefUrl;
+      download.download = `apex-isr-buyer-brief-${result.profile_id}.md`;
+    }
+    if (status) status.textContent = 'No customer, contract or revenue claim is included.';
+    if (!dialog.open) dialog.showModal();
+    q('buyer-brief-close').focus();
+  } catch (error) {
+    if (status) status.textContent = `Could not build brief: ${error.message}`;
+    toast(`Buyer brief failed: ${error.message}`, true);
+  }
+}
+
+async function copyBuyerBrief() {
+  const node = q('buyer-brief-text');
+  const status = q('brief-status');
+  if (!node) return;
+  const text = node.textContent || '';
+  try {
+    await navigator.clipboard.writeText(text);
+    if (status) status.textContent = 'Copied markdown to clipboard.';
+    toast('Buyer brief copied');
+  } catch {
+    const selection = window.getSelection();
+    if (selection) {
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    if (status) status.textContent = 'Clipboard unavailable — brief text selected for manual copy.';
+  }
 }
 
 function clearBuyerSignals() {
@@ -3006,6 +3086,7 @@ async function loadBuyers() {
     state.buyersLoaded = true;
     renderICPProfiles(data);
     renderBuyerSignals(data.signals || []);
+    renderProcurement(data.procurement || []);
     renderGrowthMeasures(data.measures);
     if (!state.growthInitialized) {
       state.growthInitialized = true;
@@ -3036,6 +3117,27 @@ function setupBuyers() {
   }
   const clear = q('fit-clear');
   if (clear) clear.addEventListener('click', clearBuyerSignals);
+  const grid = q('icp-grid');
+  if (grid) {
+    grid.addEventListener('click', (event) => {
+      const button = event.target.closest('button[data-brief-id]');
+      if (button) openBuyerBrief(button.dataset.briefId);
+    });
+  }
+  const fitBrief = q('fit-brief');
+  if (fitBrief) {
+    fitBrief.addEventListener('click', () => openBuyerBrief(fitBrief.dataset.briefId));
+  }
+  const briefDialog = q('buyer-brief');
+  if (briefDialog) {
+    const close = q('buyer-brief-close');
+    if (close) close.addEventListener('click', () => briefDialog.close());
+    briefDialog.addEventListener('click', (event) => {
+      if (event.target === briefDialog) briefDialog.close();
+    });
+    const copy = q('brief-copy');
+    if (copy) copy.addEventListener('click', copyBuyerBrief);
+  }
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     runGrowthScenario();

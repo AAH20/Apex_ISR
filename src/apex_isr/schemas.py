@@ -145,6 +145,17 @@ class BuyerMatchIn(BaseModel):
     )
 
 
+class BuyerBriefIn(BaseModel):
+    """Request for a deterministic markdown buyer evaluation brief."""
+
+    profile_id: str = Field(min_length=1, max_length=80, description="ICP profile id")
+    signals: list[str] = Field(
+        default_factory=list,
+        max_length=20,
+        description="Optional buyer signal ids used for fit context",
+    )
+
+
 class GrowthAnalyzeIn(BaseModel):
     """Request for time-to-parallel-contracts and growth-rate metrics."""
 

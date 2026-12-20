@@ -2411,6 +2411,118 @@ dialog.shortcuts::backdrop {
   color: var(--accent);
 }
 
+.icp-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 2px;
+}
+
+.procurement-panel {
+  margin-top: 14px;
+}
+
+.procurement-panel > summary {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.procurement-panel > summary::-webkit-details-marker {
+  display: none;
+}
+
+.procurement-panel > summary .panel-title::before {
+  content: "+ ";
+  color: var(--accent);
+  font-family: var(--mono);
+}
+
+.procurement-panel[open] > summary .panel-title::before {
+  content: "− ";
+}
+
+.procurement-panel[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+
+.procurement-panel .panel-body {
+  padding: 10px 12px 12px;
+}
+
+.procurement-list .icp-row {
+  grid-template-columns: 108px minmax(0, 1fr);
+}
+
+.procurement-list .icp-row dd {
+  font-size: 12px;
+}
+
+dialog.shortcuts.buyer-brief {
+  width: min(760px, calc(100vw - 24px));
+}
+
+.buyer-brief-hint {
+  margin: 0;
+  padding: 9px 18px 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.buyer-brief-body {
+  max-height: 52vh;
+  overflow: auto;
+  margin: 8px 18px 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.16);
+  border-bottom: 1px solid var(--line);
+  scrollbar-color: var(--line-strong) transparent;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+
+.buyer-brief-body::-webkit-scrollbar {
+  width: 8px;
+}
+
+.buyer-brief-body::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--line-strong);
+}
+
+.buyer-brief-text {
+  margin: 0;
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.buyer-brief-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.buyer-brief-actions .hint {
+  flex: 1 1 200px;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 11.5px;
+  text-align: right;
+}
+
 .curve-list {
   display: flex;
   flex-direction: column;

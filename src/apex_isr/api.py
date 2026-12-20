@@ -22,6 +22,7 @@ from . import __version__, service
 from .landing import render_index
 from .live import LiveFeedError
 from .schemas import (
+    BuyerBriefIn,
     BuyerMatchIn,
     ConjunctionIn,
     CoTIn,
@@ -95,6 +96,12 @@ def buyers() -> dict[str, Any]:
 def buyers_match(payload: BuyerMatchIn) -> dict[str, Any]:
     """Rank ideal customer profiles against selected buyer signals."""
     return _run(service.match_buyers, payload.signals)
+
+
+@app.post("/v1/buyers/brief")
+def buyers_brief(payload: BuyerBriefIn) -> dict[str, Any]:
+    """Build a markdown buyer evaluation brief for one profile."""
+    return _run(service.build_brief, payload.profile_id, payload.signals)
 
 
 @app.post("/v1/growth/analyze")
