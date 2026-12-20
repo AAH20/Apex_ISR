@@ -2808,6 +2808,41 @@ async function copyEvaluationSummary() {
   }
 }
 
+function renderTrust(trust) {
+  const flow = q('trust-flow');
+  const list = q('trust-list');
+  const sub = q('trust-sub');
+  const flows = (trust && trust.flows) || [];
+  const facts = (trust && trust.facts) || [];
+  if (sub) sub.textContent = `${facts.length} facts · ${flows.length}-step data flow`;
+  if (flow) {
+    // Flow labels and details come from the API registry and pass through escapeHtml.
+    flow.innerHTML = flows
+      .map(
+        (step, index) =>
+          `<div class="trust-node" role="listitem" data-flow-id="${escapeHtml(step.id)}">` +
+          `<span class="trust-node-label">${escapeHtml(step.label)}</span>` +
+          `<p class="trust-node-detail">${escapeHtml(step.detail)}</p></div>` +
+          (index < flows.length - 1
+            ? '<div class="trust-arrow" aria-hidden="true">→</div>'
+            : '')
+      )
+      .join('');
+  }
+  if (list) {
+    list.innerHTML = facts
+      .map(
+        (fact) =>
+          `<article class="trust-fact" data-trust-id="${escapeHtml(fact.id)}">` +
+          `<h4 class="trust-topic">${escapeHtml(fact.topic)}</h4>` +
+          `<p class="trust-summary">${escapeHtml(fact.summary)}</p>` +
+          `<p class="trust-boundary"><strong>Boundary:</strong> ${escapeHtml(fact.boundary)}</p>` +
+          `</article>`
+      )
+      .join('');
+  }
+}
+
 function renderEvidence(data) {
   const list = q('evidence-list');
   const sub = q('evidence-sub');
@@ -3281,6 +3316,7 @@ async function loadBuyers() {
     renderICPProfiles(data);
     renderBuyerSignals(data.signals || []);
     renderProcurement(data.procurement || []);
+    renderTrust(data.trust || { flows: [], facts: [] });
     loadRunbook();
     loadEvidence();
     updateContactDraft();

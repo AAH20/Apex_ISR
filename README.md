@@ -4,7 +4,7 @@ Open sensor-fusion and orbital-analysis toolkit: TLE parsing, SGP4/SDP4 propagat
 conjunction analysis, Kalman filtering, track management, cross-INT entity resolution
 and threat assessment — usable as a Python library, an HTTP API, a CLI and an MCP server.
 
-**829 tests** · **Python 3.10–3.12** · **numpy + sgp4 + FastAPI** · **AGPL-3.0**
+**838 tests** · **Python 3.10–3.12** · **numpy + sgp4 + FastAPI** · **AGPL-3.0**
 
 ---
 
@@ -96,7 +96,7 @@ Interactive OpenAPI docs at `http://127.0.0.1:8000/docs`. `GET /` serves the con
 | `GET` | `/` | Console UI (orbital globe, catalog, screening, passes, threat, entities, CoT, API console) |
 | `GET` | `/health` | Liveness probe |
 | `GET` | `/v1/info` | Version, capabilities, explicit not-implemented list |
-| `GET` | `/v1/buyers` | Ideal customer profiles (who, job, pain, triggers, proof, evaluation checklist, playbook, exclusions and fit signals), buyer signals, procurement checklist and growth-measure definitions |
+| `GET` | `/v1/buyers` | Ideal customer profiles (who, job, pain, triggers, proof, evaluation checklist, playbook, exclusions and fit signals), buyer signals, procurement checklist, trust and data-boundary facts and growth-measure definitions |
 | `POST` | `/v1/buyers/match` | Rank ideal customer profiles against selected buyer signals; returns best fit, matched signals and coverage |
 | `POST` | `/v1/buyers/brief` | Build a deterministic markdown buyer evaluation brief for one profile with optional matched-signal context |
 | `POST` | `/v1/buyers/runbook` | Build a signal-tailored evaluation runbook from shipped commands, with per-step Done-when criteria |
@@ -189,8 +189,11 @@ modules + Canvas 2D, no framework, no CDN, no external requests):
   each claim to a shipped artifact, verification path, boundary and copyable command, filtered
   by selected signals. A collapsible **Procurement & deployment checklist** lists seven
   diligence facts (licence, runtime, deployment, data, interfaces, outputs, not included). A
-  **Continue the evaluation** panel prepares an editable `mailto:` intro draft and copies the
-  same summary without transmitting anything. Each card shows the buyer, job, pain, buying triggers,
+  **Trust & data boundaries** panel renders a three-node data flow and nine explicit facts
+  covering browser boundary, server egress, auth/tenancy, storage, credentials, supply chain,
+  AGPL obligations, export-control boundary and vulnerability disclosure. A **Continue the
+  evaluation** panel prepares an editable `mailto:` intro draft and copies the same summary
+  without transmitting anything. Each card shows the buyer, job, pain, buying triggers,
   inspectable proof, first value and entry path, with an expandable **Evaluation checklist,
   expansion playbook & exclusions** section (question → evidence rows, parallel-contract steps
   and a not-a-fit boundary). A **Contract
@@ -216,11 +219,12 @@ globe focus mode (button, `F`, `Esc`), great-circle measure mode (two-point dist
 `M`, `Esc`), keyboard shortcut sheet, buyer-fit cards (triggers, evaluation, playbook,
 exclusions), buyer-signal chips that rank/reorder cards, contract growth workbench
 (illustrative, custom, adoption milestones, yearly/quarterly span-derived contract-start
-growth), buyer brief dialogs, dynamic evaluation runbook, evidence pack, buyer contact
-draft, procurement checklist, palette search over live features, pass prediction + TCA-to-globe jump,
+growth), buyer brief dialogs, dynamic evaluation runbook, evidence pack, trust and
+data-boundary panel, buyer contact draft, procurement checklist, palette search over live
+features, pass prediction + TCA-to-globe jump,
 live feeds (hazards, conflict zones, air traffic), catalog live refresh, threat presets,
 entities, CoT, API console, command palette, and a horizontal-overflow/clipping check at
-320/390/768/1024/1440/1920 across all views (76 checks):
+320/390/768/1024/1440/1920 across all views (77 checks):
 
 ```bash
 node scripts/ui_smoke.mjs http://127.0.0.1:8000 --shots ./ui-shots
@@ -275,7 +279,7 @@ server-side only when called.
 ## Hosted deployment (Render free tier)
 
 On each `v*` tag `.github/workflows/publish.yml` builds a multi-arch (`linux/amd64`,
-`linux/arm64`) image and pushes it to `ghcr.io/aah20/apex-isr` (public; tags `0.18.0`, `0.18`,
+`linux/arm64`) image and pushes it to `ghcr.io/aah20/apex-isr` (public; tags `0.19.0`, `0.19`,
 `latest`). `render.yaml` is the Blueprint for a free Render web service (512 MB, spins down
 after 15 minutes idle, `healthCheckPath: /health`, region `frankfurt`).
 
@@ -397,8 +401,8 @@ The evolution dimension (`evaluation/evolve.py`) runs a 16-generation genetic se
 
 ## Test suite
 
-**829 tests** collected across 23 active files (plus `tests/_unimplemented/`, which is
-quarantined via `norecursedirs` and excluded from collection). Coverage is **91.97%** (line
+**838 tests** collected across 24 active files (plus `tests/_unimplemented/`, which is
+quarantined via `norecursedirs` and excluded from collection). Coverage is **92.01%** (line
 coverage over `src/`, measured with pytest-cov).
 
 | File | Tests |
@@ -418,7 +422,7 @@ coverage over `src/`, measured with pytest-cov).
 | `tests/test_vallado.py` | 17 |
 | `tests/test_cot.py` | 25 |
 | `tests/test_deploy_render.py` | 18 |
-| `tests/test_landing.py` | 82 |
+| `tests/test_landing.py` | 86 |
 | `tests/test_catalog_and_geo.py` | 11 |
 | `tests/test_passes.py` | 26 |
 | `tests/test_live_feeds.py` | 40 |
@@ -426,11 +430,12 @@ coverage over `src/`, measured with pytest-cov).
 | `tests/test_buyer_brief.py` | 10 |
 | `tests/test_buyer_runbook.py` | 11 |
 | `tests/test_buyer_evidence.py` | 10 |
-| **Total** | **829** |
+| `tests/test_buyer_trust.py` | 5 |
+| **Total** | **838** |
 
 ```bash
 pytest --cov=src --cov-report=term-missing --cov-fail-under=90
-ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py tests/test_deploy_render.py tests/test_landing.py tests/test_catalog_and_geo.py tests/test_passes.py tests/test_live_feeds.py tests/test_growth.py tests/test_buyer_brief.py tests/test_buyer_runbook.py tests/test_buyer_evidence.py evaluation benchmarks scripts
+ruff check src/apex_isr tests/test_service_api.py tests/test_cot.py tests/test_vallado.py tests/test_deploy_render.py tests/test_landing.py tests/test_catalog_and_geo.py tests/test_passes.py tests/test_live_feeds.py tests/test_growth.py tests/test_buyer_brief.py tests/test_buyer_runbook.py tests/test_buyer_evidence.py tests/test_buyer_trust.py evaluation benchmarks scripts
 ```
 
 CI runs on Python 3.10, 3.11 and 3.12: editable install with `.[api,dev]`, ruff on the service
@@ -441,7 +446,7 @@ layer and evaluation/benchmark code, advisory flake8, and pytest with a 90% cove
 
 ## Free data sources (competitor research)
 
-[`docs/FREE_DATA_SOURCES.md`](docs/FREE_DATA_SOURCES.md) maps the free APIs and public data sources behind ARGOS ATLAS, God's Eye View and OSIRIS — 104 sources with auth model, free limits, licence/commercial notes, competitor usage and a dated keyless reachability probe ([`docs/free-data-sources-probe.json`](docs/free-data-sources-probe.json): 44/47 endpoints HTTP 200 on 2026-12-19). Machine-readable catalog: [`docs/free-data-sources.json`](docs/free-data-sources.json); re-run the probe with `python scripts/probe_free_sources.py`. The four P0 rows are wired since v0.6.0 as `/v1/catalog/live`, `/v1/live/aviation`, `/v1/live/events` and `/v1/live/hazards` (keyless, server-side, per-source status with graceful degradation); v0.7.0 plots hazards, conflicts and Cairo ADS-B traffic as toggleable layers on the Overview globe with a click-through inspector and command-palette search; v0.8.0 adds timeline playback, ±15 min stepping, and theater presets; v0.9.0 adds a prioritized, keyboard-selectable Live activity rail beside the inspector; v0.10.0 adds Live activity category filters and a cursor lat/lon readout using inverse orthographic projection; v0.11.0 adds an expanded globe focus mode with keyboard controls, a keyboard shortcut sheet, and target UTC timestamps in the picture subtitle; v0.12.0 adds a great-circle measurement tool with distance, nautical miles and initial bearing; v0.13.0 adds ideal-customer-profile cards grounded in shipped surfaces and a contract growth workbench computing time to parallel contracts and period/compound growth rates from labelled scenarios; v0.14.0 adds buying triggers, question→evidence evaluation checklists, parallel-contract playbooks and explicit exclusions to every profile, and derives contract-start growth by month, quarter or year from the same contract spans; v0.15.0 adds buyer-signal fit ranking with best-fit cards, and 30/60/90/180/365-day parallel-adoption milestone shares; v0.16.0 adds deterministic buyer evaluation briefs (copy/download markdown) and a seven-row procurement and deployment checklist; v0.17.0 adds a dynamic, signal-tailored evaluation runbook with copyable commands and per-step Done-when criteria; v0.18.0 adds a signal-level evidence pack and a prepared buyer handoff draft.
+[`docs/FREE_DATA_SOURCES.md`](docs/FREE_DATA_SOURCES.md) maps the free APIs and public data sources behind ARGOS ATLAS, God's Eye View and OSIRIS — 104 sources with auth model, free limits, licence/commercial notes, competitor usage and a dated keyless reachability probe ([`docs/free-data-sources-probe.json`](docs/free-data-sources-probe.json): 44/47 endpoints HTTP 200 on 2026-12-19). Machine-readable catalog: [`docs/free-data-sources.json`](docs/free-data-sources.json); re-run the probe with `python scripts/probe_free_sources.py`. The four P0 rows are wired since v0.6.0 as `/v1/catalog/live`, `/v1/live/aviation`, `/v1/live/events` and `/v1/live/hazards` (keyless, server-side, per-source status with graceful degradation); v0.7.0 plots hazards, conflicts and Cairo ADS-B traffic as toggleable layers on the Overview globe with a click-through inspector and command-palette search; v0.8.0 adds timeline playback, ±15 min stepping, and theater presets; v0.9.0 adds a prioritized, keyboard-selectable Live activity rail beside the inspector; v0.10.0 adds Live activity category filters and a cursor lat/lon readout using inverse orthographic projection; v0.11.0 adds an expanded globe focus mode with keyboard controls, a keyboard shortcut sheet, and target UTC timestamps in the picture subtitle; v0.12.0 adds a great-circle measurement tool with distance, nautical miles and initial bearing; v0.13.0 adds ideal-customer-profile cards grounded in shipped surfaces and a contract growth workbench computing time to parallel contracts and period/compound growth rates from labelled scenarios; v0.14.0 adds buying triggers, question→evidence evaluation checklists, parallel-contract playbooks and explicit exclusions to every profile, and derives contract-start growth by month, quarter or year from the same contract spans; v0.15.0 adds buyer-signal fit ranking with best-fit cards, and 30/60/90/180/365-day parallel-adoption milestone shares; v0.16.0 adds deterministic buyer evaluation briefs (copy/download markdown) and a seven-row procurement and deployment checklist; v0.17.0 adds a dynamic, signal-tailored evaluation runbook with copyable commands and per-step Done-when criteria; v0.18.0 adds a signal-level evidence pack and a prepared buyer handoff draft; v0.19.0 adds a trust and data-boundary panel with a three-node data flow and nine explicit boundary facts.
 
 ---
 

@@ -44,6 +44,8 @@ from .growth import (
     GROWTH_MEASURES,
     ICPS,
     PROCUREMENT_CHECKS,
+    TRUST_FACTS,
+    TRUST_FLOW,
     ContractSpan,
     build_buyer_brief,
     build_evaluation_runbook,
@@ -152,9 +154,10 @@ def get_info() -> dict[str, Any]:
             (
                 "Buyer-fit registry (ideal customer profiles, buyer-signal ranking), buyer "
                 "evaluation briefs, procurement checklist, signal-tailored evaluation "
-                "runbook, signal-level evidence pack and buyer contact draft, and "
-                "contract-growth metrics (time to parallel contracts, adoption milestones, "
-                "manual or span-derived period/compound growth rates)"
+                "runbook, signal-level evidence pack, trust and data-boundary facts and "
+                "buyer contact draft, and contract-growth metrics (time to parallel "
+                "contracts, adoption milestones, manual or span-derived period/compound "
+                "growth rates)"
             ),
         ],
         "accuracy": {
@@ -205,6 +208,21 @@ def get_buyers() -> dict[str, Any]:
             {"id": check.id, "label": check.label, "detail": check.detail}
             for check in PROCUREMENT_CHECKS
         ],
+        "trust": {
+            "flows": [
+                {"id": step.id, "label": step.label, "detail": step.detail}
+                for step in TRUST_FLOW
+            ],
+            "facts": [
+                {
+                    "id": fact.id,
+                    "topic": fact.topic,
+                    "summary": fact.summary,
+                    "boundary": fact.boundary,
+                }
+                for fact in TRUST_FACTS
+            ],
+        },
         "measures": [
             {
                 "id": measure.id,

@@ -15,6 +15,7 @@ from .evidence import build_evidence_pack
 from .icp import BUYER_SIGNALS, get_icp, match_profiles
 from .measures import get_measure
 from .runbook import build_evaluation_runbook
+from .trust import TRUST_FACTS, TRUST_FLOW
 
 _PRIORITY_LABELS = {
     "primary": "Primary wedge",
@@ -223,6 +224,20 @@ def build_buyer_brief(
     lines.extend(
         f"- **{check.label}:** {check.detail}" for check in PROCUREMENT_CHECKS
     )
+    lines.extend(["", "## Trust and data boundaries", ""])
+    for step in TRUST_FLOW:
+        lines.append(f"- **{step.label}:** {step.detail}")
+    for fact in TRUST_FACTS:
+        lines.extend(
+            [
+                "",
+                f"### {fact.topic}",
+                "",
+                fact.summary,
+                "",
+                f"Boundary: {fact.boundary}",
+            ]
+        )
     lines.append("")
 
     return {

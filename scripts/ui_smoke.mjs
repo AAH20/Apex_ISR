@@ -700,6 +700,22 @@ try {
     await evaluate("document.getElementById('runbook-sub').textContent")
   );
   await waitFor(
+    "document.querySelectorAll('#trust-list .trust-fact').length === 9 && document.querySelectorAll('#trust-flow .trust-node').length === 3",
+    'trust and data boundaries panel',
+    10000
+  );
+  check(
+    'trust panel states data flow and nine explicit boundaries',
+    await evaluate(
+      "document.querySelectorAll('#trust-list .trust-fact').length === 9 && document.querySelectorAll('#trust-flow .trust-node').length === 3 && document.querySelector('#trust-flow .trust-node').dataset.flowId === 'console' && document.querySelector('#trust-flow [data-flow-id=\"api\"]').textContent.includes('Local FastAPI service') && document.querySelector('#trust-flow [data-flow-id=\"public-feeds\"]').textContent.includes('per-source failures') && document.getElementById('trust-sub').textContent.includes('9 facts · 3-step data flow') && document.querySelector('#trust-list .trust-fact').dataset.trustId === 'browser-boundary' && document.getElementById('trust-list').textContent.includes('no CDN') && document.querySelector('#trust-list [data-trust-id=\"auth-tenancy\"]').textContent.includes('No authentication') && document.querySelector('#trust-list [data-trust-id=\"licence\"]').textContent.includes('AGPL-3.0') && document.querySelector('#trust-list [data-trust-id=\"export-data\"]').textContent.includes('no export determination') && document.getElementById('trust-note').textContent.includes('not legal or compliance advice')"
+    ),
+    await evaluate("document.getElementById('trust-sub').textContent")
+  );
+  await evaluate("(() => { const el = document.getElementById('trust-title'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 78); return true; })()");
+  await sleep(180);
+  await shot('07j-trust-1440');
+  await evaluate("window.scrollTo(0, 0); true");
+  await waitFor(
     "document.querySelectorAll('#evidence-list .evidence-item').length === 9 && document.getElementById('evidence-sub').textContent.includes('9 claims · all signals')",
     'full evidence pack',
     10000

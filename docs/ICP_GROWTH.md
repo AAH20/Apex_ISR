@@ -3,7 +3,7 @@
 This document accompanies the **Who it's for** console view (`GET /` → Market → Who it's for)
 and its six API endpoints:
 
-- `GET /v1/buyers` returns the ideal-customer-profile registry, buyer signals, procurement checklist and growth measure definitions.
+- `GET /v1/buyers` returns the ideal-customer-profile registry, buyer signals, procurement checklist, trust and data-boundary facts, and growth measure definitions.
 - `POST /v1/buyers/match` ranks the profiles against selected buyer signals.
 - `POST /v1/buyers/brief` builds a deterministic markdown buyer evaluation brief for one profile, optionally with selected signals.
 - `POST /v1/buyers/runbook` builds a signal-tailored evaluation runbook from shipped commands.
@@ -110,6 +110,14 @@ Each item has `id`, `signal_id`, `signal_label`, `claim`, `artifact`, `verify`, 
 | `research` | Vallado cross-checked SGP4; deterministic evaluation scripts | `scripts/validate_vallado.py`, `evaluation/` |
 
 The console renders these in an **Evidence behind your signals** panel beneath the runbook. It shows every item when no signals are selected, filters and re-labels the count when signals are selected, and resets when signals are cleared. Each card shows the claim, signal badge, artifact, verification path, explicit boundary and copyable commands. The markdown brief includes the same evidence section.
+
+### Trust and data boundaries
+
+`GET /v1/buyers` also returns `trust`: three data-flow nodes and nine facts, each with `summary` and `boundary`.
+
+The flow is **Browser console → Local FastAPI service → Public sources (optional)**. The nine facts cover: browser network boundary (self-contained console, no CDN/analytics/telemetry); server egress (only live endpoints call external sources); authentication and tenancy (none built in; use your gateway); storage and retention (in-memory, request-scoped; logs may contain client IPs); credentials (no bundled keys; optional `UCDP_ACCESS_TOKEN`); runtime and supply chain (numpy, MIT sgp4, FastAPI/uvicorn; no SBOM or independent audit shipped); licence obligations (AGPL-3.0); data class and export control (unclassified public-source only; no export determination); and vulnerability disclosure (`aah@a2zsoc.com`; no bug bounty or SLA).
+
+The console renders these in a **Trust & data boundaries** panel below procurement, with a three-node data-flow row and a two-column fact grid. The markdown brief includes the flow and every fact with its boundary. These statements are factual boundaries authored with the code, not certifications or legal advice.
 
 ### Buyer handoff
 
@@ -266,7 +274,7 @@ curl -s -X POST http://127.0.0.1:8000/v1/buyers/evidence \
 
 | Can say | Do not say |
 |---|---|
-| Public AGPL-3.0 repository with 829 tests and a measured 91.97% coverage result at v0.18.0 | Any named customer, contract, revenue or adoption figure |
+| Public AGPL-3.0 repository with 838 tests and a measured 92.01% coverage result at v0.19.0 | Any named customer, contract, revenue or adoption figure |
 | Illustrative scenario shows how time-to-parallel-contracts and growth rates are computed | That the scenario is traction or forecast |
 | Offline, self-contained console and server-side live-feed fetches | That the product is production multi-tenant, authenticated or persistent |
 | Proof points map to shipped endpoints/modules in this repository | Standards compliance beyond what `GET /v1/info` and the README list |
@@ -293,4 +301,4 @@ env -u PYTHONPATH .venv/bin/python -m pytest -q
 env -u PYTHONPATH .venv/bin/ruff check src/apex_isr tests/test_growth.py tests/test_landing.py
 ```
 
-Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load with triggers, evaluation, playbook and exclusions; buyer signal chips rank and reorder profiles with **Best fit** badges and clear correctly; the evaluation runbook loads its seven-step core, adds tailored steps in signal order and resets when signals clear; the evidence pack shows all nine claims, filters to one or five claims by selected signals, exposes copyable verification commands and resets; the contact draft carries the best-fit profile, selected labels and version; the best-fit and per-card buyer brief dialogs render matched or unranked markdown with a Blob download; the procurement checklist expands all seven checks; the illustrative measures and adoption milestones compute; span-derived contract-start growth works yearly and quarterly; a custom series recomputes; reset restores the scenario; and the view is included in the 320–1920 px overflow gate.
+Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load with triggers, evaluation, playbook and exclusions; buyer signal chips rank and reorder profiles with **Best fit** badges and clear correctly; the evaluation runbook loads its seven-step core, adds tailored steps in signal order and resets when signals clear; the evidence pack shows all nine claims, filters to one or five claims by selected signals, exposes copyable verification commands and resets; the trust panel renders three data-flow nodes and nine boundary facts; the contact draft carries the best-fit profile, selected labels and version; the best-fit and per-card buyer brief dialogs render matched or unranked markdown with a Blob download; the procurement checklist expands all seven checks; the illustrative measures and adoption milestones compute; span-derived contract-start growth works yearly and quarterly; a custom series recomputes; reset restores the scenario; and the view is included in the 320–1920 px overflow gate.

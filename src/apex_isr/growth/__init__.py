@@ -49,6 +49,7 @@ from .runbook import (
     RunbookStepPayload,
     build_evaluation_runbook,
 )
+from .trust import TRUST_FACTS, TRUST_FLOW, TrustFact, TrustFlowStep
 
 __all__ = [
     "BUYER_SIGNALS",
@@ -56,6 +57,8 @@ __all__ = [
     "GROWTH_MEASURES",
     "ICPS",
     "PROCUREMENT_CHECKS",
+    "TRUST_FACTS",
+    "TRUST_FLOW",
     "BuyerBrief",
     "BuyerSignal",
     "ContractSpan",
@@ -76,6 +79,8 @@ __all__ = [
     "ProcurementCheck",
     "RunbookStep",
     "RunbookStepPayload",
+    "TrustFact",
+    "TrustFlowStep",
     "annualise",
     "build_buyer_brief",
     "build_evaluation_runbook",
