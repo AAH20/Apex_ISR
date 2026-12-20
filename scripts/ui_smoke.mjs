@@ -681,6 +681,20 @@ try {
     await evaluate("document.getElementById('growth-curve-sub').textContent")
   );
   check(
+    'time-to-parallel distribution shows bounded buckets and non-reached customers',
+    await evaluate(
+      "document.querySelectorAll('#growth-dist-list .dist-row').length === 6 && document.getElementById('growth-dist-sub').textContent.includes('4 customers · 1 not reached') && document.getElementById('growth-dist-list').textContent.includes('≤30 d') && document.getElementById('growth-dist-list').textContent.includes('>90–180 d') && document.getElementById('growth-dist-list').textContent.includes('50.0% (2/4)') && document.getElementById('growth-dist-list').textContent.includes('Not reached') && document.getElementById('growth-dist-list').textContent.includes('25.0% (1/4)')"
+    ),
+    await evaluate("document.getElementById('growth-dist-sub').textContent")
+  );
+  check(
+    'start cohorts group customers by first-contract year',
+    await evaluate(
+      "document.querySelectorAll('#growth-cohort-rows tr').length === 2 && document.getElementById('growth-cohort-sub').textContent.includes('2 annual cohorts') && document.getElementById('growth-cohort-rows').textContent.includes('2025') && document.getElementById('growth-cohort-rows').textContent.includes('2 (100.0%)') && document.getElementById('growth-cohort-rows').textContent.includes('84.0') && document.getElementById('growth-cohort-rows').textContent.includes('1 (50.0%)') && document.getElementById('growth-cohort-rows').textContent.includes('153.0')"
+    ),
+    await evaluate("document.getElementById('growth-cohort-sub').textContent")
+  );
+  check(
     'buyer signals render as chips before selection',
     await evaluate(
       "document.querySelectorAll('#buyer-signals .signal-chip').length === 6 && document.getElementById('fit-summary').textContent.includes('Select one or more buyer signals') && document.querySelectorAll('#icp-grid .icp-match-badge:not([hidden])').length === 0"
@@ -909,6 +923,14 @@ try {
     ),
     await evaluate("document.getElementById('growth-contract-sub').textContent")
   );
+  await waitFor("document.querySelectorAll('#growth-cohort-rows tr').length === 3", 'quarterly cohort rows', 10000);
+  check(
+    'quarterly cohorts separate early and late first-contract groups',
+    await evaluate(
+      "document.querySelectorAll('#growth-cohort-rows tr').length === 3 && document.getElementById('growth-cohort-sub').textContent.includes('3 quarterly cohorts') && document.getElementById('growth-cohort-rows').textContent.includes('2025 Q4') && document.getElementById('growth-cohort-rows').textContent.includes('2026 Q1') && document.getElementById('growth-cohort-rows').textContent.includes('2026 Q3') && document.getElementById('growth-cohort-rows').textContent.includes('2 (100.0%)') && document.getElementById('growth-cohort-rows').textContent.includes('0 (0.0%)')"
+    ),
+    await evaluate("document.getElementById('growth-cohort-sub').textContent")
+  );
   await evaluate(
     "(() => { const el = document.getElementById('growth-counts'); el.value = '10, 20'; el.dispatchEvent(new Event('input', { bubbles: true })); document.getElementById('growth-form').requestSubmit(); return true; })()"
   );
@@ -935,6 +957,12 @@ try {
   await evaluate("document.getElementById('growth-curve-title').scrollIntoView({ block: 'center' }); true");
   await sleep(180);
   await shot('07d-growth-curve-1440');
+  await evaluate("(() => { const el = document.getElementById('growth-dist-title'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 78); return true; })()");
+  await sleep(180);
+  await shot('07d2-growth-dist-1440');
+  await evaluate("(() => { const el = document.getElementById('growth-cohort-title'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 78); return true; })()");
+  await sleep(180);
+  await shot('07d3-growth-cohorts-1440');
   await evaluate("window.scrollTo(0, 0); true");
 
 

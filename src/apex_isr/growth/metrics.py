@@ -56,6 +56,15 @@ class ParallelMilestone:
 
 
 @dataclass(frozen=True)
+class ParallelBucket:
+    """Customers falling into one elapsed-time bucket (or never reached)."""
+
+    label: str
+    customers: int
+    share: Decimal | None
+
+
+@dataclass(frozen=True)
 class ParallelContractsReport:
     """Portfolio summary of time-to-parallel-contracts."""
 
@@ -67,6 +76,27 @@ class ParallelContractsReport:
     p75_days: Decimal | None
     entries: tuple[ParallelCustomer, ...]
     milestones: tuple[ParallelMilestone, ...]
+    distribution: tuple[ParallelBucket, ...]
+
+
+@dataclass(frozen=True)
+class ParallelCohort:
+    """One first-contract-start cohort of customers."""
+
+    period_start: datetime
+    customers: int
+    contracts: int
+    reached: int
+    share_reached: Decimal
+    median_days: Decimal | None
+
+
+@dataclass(frozen=True)
+class ParallelCohortReport:
+    """Time-to-parallel aggregated by first-contract-start calendar period."""
+
+    period: str
+    cohorts: tuple[ParallelCohort, ...]
 
 
 @dataclass(frozen=True)
@@ -195,6 +225,35 @@ def time_to_parallel_contracts(
         )
         for days in _PARALLEL_MILESTONES
     )
+    bins: tuple[tuple[str, Decimal | None, Decimal | None], ...] = (
+        ("≤30 d", None, Decimal(30)),
+        (">30–90 d", Decimal(30), Decimal(90)),
+        (">90–180 d", Decimal(90), Decimal(180)),
+        (">180–365 d", Decimal(180), Decimal(365)),
+        (">365 d", Decimal(365), None),
+    )
+    distribution: list[ParallelBucket] = []
+    for label, lower, upper in bins:
+        count = sum(
+            1
+            for value in reaching_days
+            if (lower is None or value > lower) and (upper is None or value <= upper)
+        )
+        distribution.append(
+            ParallelBucket(
+                label=label,
+                customers=count,
+                share=Decimal(count) / Decimal(customers) if customers else None,
+            )
+        )
+    not_reached = customers - reached
+    distribution.append(
+        ParallelBucket(
+            label="Not reached",
+            customers=not_reached,
+            share=Decimal(not_reached) / Decimal(customers) if customers else None,
+        )
+    )
     return ParallelContractsReport(
         customers=customers,
         reached=reached,
@@ -204,6 +263,7 @@ def time_to_parallel_contracts(
         p75_days=_nearest_rank(ordered_days, Decimal("0.75")),
         entries=tuple(entries),
         milestones=milestones,
+        distribution=tuple(distribution),
     )
 
 
@@ -233,6 +293,45 @@ def _next_period(value: datetime, period: str) -> datetime:
     year = value.year + index // 12
     month = index % 12 + 1
     return datetime(year, month, 1)
+
+
+def parallel_cohorts(
+    spans: Iterable[ContractSpan], *, as_of: datetime, period: str = "quarter"
+) -> ParallelCohortReport:
+    """Group customers by first-contract-start period and timing outcome.
+
+    Every customer belongs to the calendar period containing the first
+    contract start. Cohorts without customers are omitted; unreached
+    customers stay in the cohort denominator.
+    """
+    if period not in _PERIODS_PER_YEAR:
+        raise ContractViolation("period must be 'month', 'quarter' or 'year'")
+    report = time_to_parallel_contracts(spans, as_of=as_of)
+    grouped: dict[datetime, list[ParallelCustomer]] = {}
+    for entry in report.entries:
+        key = _floor_period(entry.first_started_at, period)
+        grouped.setdefault(key, []).append(entry)
+    cohorts: list[ParallelCohort] = []
+    for period_start in sorted(grouped):
+        entries = grouped[period_start]
+        reached_days = sorted(
+            entry.time_to_parallel_days
+            for entry in entries
+            if entry.time_to_parallel_days is not None
+        )
+        customers = len(entries)
+        reached = len(reached_days)
+        cohorts.append(
+            ParallelCohort(
+                period_start=period_start,
+                customers=customers,
+                contracts=sum(entry.contracts for entry in entries),
+                reached=reached,
+                share_reached=Decimal(reached) / Decimal(customers),
+                median_days=_median(reached_days),
+            )
+        )
+    return ParallelCohortReport(period=period, cohorts=tuple(cohorts))
 
 
 def contract_start_growth(

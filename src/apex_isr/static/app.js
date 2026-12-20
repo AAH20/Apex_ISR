@@ -3134,6 +3134,76 @@ function renderParallelCurve(parallel) {
     .join('');
 }
 
+function renderParallelDistribution(parallel) {
+  const list = q('growth-dist-list');
+  const sub = q('growth-dist-sub');
+  if (!list || !sub) return;
+  const buckets = parallel.distribution || [];
+  const customers = Number(parallel.customers) || 0;
+  const notReached = buckets.find((bucket) => bucket.label === 'Not reached');
+  if (!buckets.length) {
+    list.innerHTML = '<p class="empty">Add at least one contract span to see the distribution.</p>';
+    sub.textContent = 'no customers';
+    return;
+  }
+  sub.textContent = customers
+    ? `${customers} customer${customers === 1 ? '' : 's'} · ${notReached ? notReached.customers : 0} not reached`
+    : 'no customers';
+  // Bucket labels and shares come from the API; every value is escaped.
+  list.innerHTML = buckets
+    .map((bucket) => {
+      const share = bucket.share === null || bucket.share === undefined ? null : Number(bucket.share);
+      const width = share === null ? 0 : Math.max(0, Math.min(100, share * 100));
+      const value = share === null ? '–' : `${(share * 100).toFixed(1)}% (${bucket.customers}/${customers})`;
+      const cls = bucket.label === 'Not reached' ? ' is-unreached' : '';
+      return (
+        `<div class="dist-row${cls}"><span class="dist-label">${escapeHtml(bucket.label)}</span>` +
+        `<span class="curve-track" aria-hidden="true"><span class="curve-fill" style="width: ${width}%"></span></span>` +
+        `<span class="curve-value">${escapeHtml(value)}</span></div>`
+      );
+    })
+    .join('');
+}
+
+function renderParallelCohorts(cohorts) {
+  const rows = q('growth-cohort-rows');
+  const empty = q('growth-cohorts-empty');
+  const sub = q('growth-cohort-sub');
+  if (!rows || !empty || !sub) return;
+  if (!cohorts || !Array.isArray(cohorts.cohorts) || cohorts.cohorts.length === 0) {
+    rows.innerHTML = '';
+    empty.hidden = false;
+    empty.textContent = 'No first-contract cohorts yet. Add at least one contract span with a derivation period.';
+    sub.textContent = 'no cohorts';
+    return;
+  }
+  empty.hidden = true;
+  const period = cohorts.period;
+  const list = cohorts.cohorts;
+  const periodWord = period === 'year' ? 'annual' : period === 'quarter' ? 'quarterly' : 'monthly';
+  sub.textContent = `${list.length} ${periodWord} cohort${list.length === 1 ? '' : 's'} · by first contract start`;
+  // Cohort rows are derived from analyst-supplied spans; every value is escaped.
+  rows.innerHTML = list
+    .map((cohort) => {
+      const share =
+        cohort.share_reached === null || cohort.share_reached === undefined
+          ? '–'
+          : `${(Number(cohort.share_reached) * 100).toFixed(1)}%`;
+      const median =
+        cohort.median_days === null || cohort.median_days === undefined
+          ? '–'
+          : fmt(cohort.median_days, 1);
+      return (
+        `<tr><td>${escapeHtml(formatPeriodLabel(cohort.period_start, period))}</td>` +
+        `<td class="num">${escapeHtml(cohort.customers)}</td>` +
+        `<td class="num">${escapeHtml(cohort.contracts)}</td>` +
+        `<td class="num">${escapeHtml(cohort.reached)} (${escapeHtml(share)})</td>` +
+        `<td class="num">${escapeHtml(median)}</td></tr>`
+      );
+    })
+    .join('');
+}
+
 function renderGrowthResult(result) {
   const parallel = result.parallel_contracts || {};
   const growth = result.growth || {};
@@ -3221,6 +3291,8 @@ function renderGrowthResult(result) {
   }
   renderContractGrowth(result.contract_growth);
   renderParallelCurve(parallel);
+  renderParallelDistribution(parallel);
+  renderParallelCohorts(result.cohorts);
 }
 
 function resetGrowthForm(run = true) {

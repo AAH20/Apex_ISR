@@ -2872,6 +2872,35 @@ dialog.shortcuts.buyer-brief {
   text-align: right;
 }
 
+.dist-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.dist-row {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr) 112px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.dist-row:last-child {
+  border-bottom: 0;
+}
+
+.dist-label {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.dist-row.is-unreached .curve-fill {
+  background: var(--muted);
+}
+
 .icp-card {
   display: flex;
   flex-direction: column;
@@ -3222,6 +3251,11 @@ dialog.shortcuts.buyer-brief {
 
   .curve-row {
     grid-template-columns: 56px minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+
+  .dist-row {
+    grid-template-columns: 92px minmax(0, 1fr) auto;
     gap: 6px;
   }
 

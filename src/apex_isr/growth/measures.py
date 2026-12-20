@@ -37,13 +37,16 @@ GROWTH_MEASURES: tuple[GrowthMeasure, ...] = (
             "parallel_at - first_started_at; report the median and nearest-rank p25/p75 "
             "over customers that reached parallel contracts. share_reached = reached / all customers. "
             "Adoption milestones report the share of all customers reaching parallel within "
-            "30, 60, 90, 180 and 365 days."
+            "30, 60, 90, 180 and 365 days. The distribution reports the same denominator "
+            "across ≤30, >30–90, >90–180, >180–365, >365 and Not reached buckets. Start "
+            "cohorts group customers by the month, quarter or year of their first contract, "
+            "with share = reached / cohort customers and the median over reached customers."
         ),
         edge_case=(
             "Windows are half-open [started_at, ended_at): a new contract starting exactly "
             "when the previous one ends is not parallel. Customers that never overlap stay "
-            "in the share denominator but are excluded from timing quantiles. No customers "
-            "produces null metrics."
+            "in the share denominator but are excluded from timing quantiles. Cohorts "
+            "without customers are omitted. No customers produces null metrics."
         ),
     ),
     GrowthMeasure(

@@ -1031,6 +1031,16 @@
                 <p class="hint" id="growth-curve-note">Share of all customers that reached a parallel contract within each milestone. Customers that never overlap stay in the denominator.</p>
               </div>
             </section>
+            <section class="panel panel--inset" aria-labelledby="growth-dist-title">
+              <header class="panel-head">
+                <h3 class="panel-title" id="growth-dist-title">Time-to-parallel distribution</h3>
+                <span class="panel-sub" id="growth-dist-sub">–</span>
+              </header>
+              <div class="panel-body">
+                <div id="growth-dist-list" class="dist-list"></div>
+                <p class="hint" id="growth-dist-note">Customers grouped by elapsed days from first contract to first overlap. Buckets are upper-inclusive (for example &gt;30–90 d means more than 30 and up to 90 days). <strong>Not reached</strong> stays visible in the denominator.</p>
+              </div>
+            </section>
             <section class="panel panel--inset" aria-labelledby="growth-customers-title">
               <header class="panel-head">
                 <h3 class="panel-title" id="growth-customers-title">Customer timing</h3>
@@ -1064,6 +1074,22 @@
               <div class="panel-body">
                 <div id="growth-contract-list" class="growth-rate-list"></div>
                 <p class="hint" id="growth-contract-note">Derived from the same contract spans and separate from the manual period-count series above: each contract counts in the calendar period containing its start, and quiet periods count as zero starts. A zero prior period is shown as undefined.</p>
+              </div>
+            </section>
+            <section class="panel panel--inset" aria-labelledby="growth-cohort-title">
+              <header class="panel-head">
+                <h3 class="panel-title" id="growth-cohort-title">Time to parallel by start cohort</h3>
+                <span class="panel-sub" id="growth-cohort-sub">–</span>
+              </header>
+              <div class="panel-body">
+                <div class="table-wrap">
+                  <table class="data" aria-label="Time to parallel by first-contract-start cohort">
+                    <thead><tr><th scope="col">Cohort</th><th scope="col" class="num">Customers</th><th scope="col" class="num">Contracts</th><th scope="col" class="num">Reached</th><th scope="col" class="num">Median days</th></tr></thead>
+                    <tbody id="growth-cohort-rows"></tbody>
+                  </table>
+                </div>
+                <p class="empty" id="growth-cohorts-empty" hidden></p>
+                <p class="hint" id="growth-cohort-note">Customers grouped by the calendar period of their first contract. Share is reached / customers in that cohort; median uses reached customers only. Younger cohorts stay in the denominator.</p>
               </div>
             </section>
           </div>

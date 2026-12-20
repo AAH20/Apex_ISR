@@ -147,7 +147,7 @@ Definitions live in `src/apex_isr/growth/measures.py`; pure calculations live in
 
 **Definition.** Days from a customer's first contract start to the first start of another contract while an earlier contract is still active. A contract with no end date is active through the `as_of` date.
 
-**Formula.** `parallel_at - first_started_at`. Report the median and nearest-rank p25/p75 over customers that reached parallel contracts; `share_reached = reached / all customers`. Adoption milestones report the share of all customers reaching parallel within 30, 60, 90, 180 and 365 days.
+**Formula.** `parallel_at - first_started_at`. Report the median and nearest-rank p25/p75 over customers that reached parallel contracts; `share_reached = reached / all customers`. Adoption milestones report the share of all customers reaching parallel within 30, 60, 90, 180 and 365 days. The distribution uses the same denominator across `≤30 d`, `>30–90 d`, `>90–180 d`, `>180–365 d`, `>365 d` and `Not reached`. First-contract-start cohorts group customers by the month, quarter or year of their first contract; cohort share is `reached / cohort customers` and the cohort median uses reached customers only. Cohorts without customers are omitted; unreached customers stay in the cohort denominator.
 
 **Edge cases.**
 
@@ -197,6 +197,32 @@ Resulting measures: **106.0 days** median time to parallel; **75.0%** reached pa
 
 Manual counts `6 → 9 → 14 → 22` give period rates of +50.0%, +55.6% and +57.1%, with a compound rate of **+54.2%** per period (annualised +54.2% for annual periods).
 
+### Time-to-parallel distribution
+
+The same four customers fall into bounded buckets (all values are percentages of the four-customer denominator):
+
+| Bucket | Customers | Share |
+|---|---:|---:|
+| ≤30 d | 0 | 0.0% |
+| >30–90 d | 1 | 25.0% |
+| >90–180 d | 2 | 50.0% |
+| >180–365 d | 0 | 0.0% |
+| >365 d | 0 | 0.0% |
+| Not reached | 1 | 25.0% |
+
+The console shows this as horizontal bars, with **Not reached** visually distinct and retained in the denominator.
+
+### First-contract-start cohorts
+
+With `period: "year"` the illustrative spans form two annual cohorts:
+
+| Cohort | Customers | Contracts | Reached | Median days |
+|---|---:|---:|---:|---:|
+| 2025 | 2 | 4 | 2 (100.0%) | 84.0 |
+| 2026 | 2 | 4 | 1 (50.0%) | 153.0 |
+
+With `period: "quarter"` they form three quarterly cohorts: `2025 Q4` (2 customers, 4 contracts, 100.0%, 84.0 days), `2026 Q1` (1, 3, 100.0%, 153.0 days) and `2026 Q3` (1, 1, 0.0%, no median). The `2026` annual cohort shows `1 (50.0%)` because Customer D has not yet reached a parallel contract and remains in that cohort's denominator.
+
 ### Same spans, derived contract-start growth
 
 Passing `"period": "year"` derives contract starts from the eight illustrative spans. The workbench shows this in the separate **Growth from contract starts** panel:
@@ -227,7 +253,7 @@ curl -s -X POST http://127.0.0.1:8000/v1/growth/analyze \
   }'
 ```
 
-The response contains `parallel_contracts` (including the five `milestones`), `growth` (from the supplied `counts`) and, when `period` is set, `contract_growth` (from spans: `period`, `periods_per_year`, `points` with `period_start` and `contracts_started`, `counts`, `rates`, `latest_rate`, `compound_rate`, `annualised_rate`).
+The response contains `parallel_contracts` (including the five `milestones` and six `distribution` buckets), `growth` (from the supplied `counts`) and, when `period` is set, `contract_growth` (from spans: `period`, `periods_per_year`, `points` with `period_start` and `contracts_started`, `counts`, `rates`, `latest_rate`, `compound_rate`, `annualised_rate`) and `cohorts` (`period` plus `cohorts` rows with `period_start`, `customers`, `contracts`, `reached`, `share_reached`, `median_days`). Without `period`, both `contract_growth` and `cohorts` are null.
 
 A profile match request looks like this:
 
@@ -274,7 +300,7 @@ curl -s -X POST http://127.0.0.1:8000/v1/buyers/evidence \
 
 | Can say | Do not say |
 |---|---|
-| Public AGPL-3.0 repository with 838 tests and a measured 92.01% coverage result at v0.19.0 | Any named customer, contract, revenue or adoption figure |
+| Public AGPL-3.0 repository with 850 tests and a measured 92.09% coverage result at v0.20.0 | Any named customer, contract, revenue or adoption figure |
 | Illustrative scenario shows how time-to-parallel-contracts and growth rates are computed | That the scenario is traction or forecast |
 | Offline, self-contained console and server-side live-feed fetches | That the product is production multi-tenant, authenticated or persistent |
 | Proof points map to shipped endpoints/modules in this repository | Standards compliance beyond what `GET /v1/info` and the README list |
@@ -301,4 +327,4 @@ env -u PYTHONPATH .venv/bin/python -m pytest -q
 env -u PYTHONPATH .venv/bin/ruff check src/apex_isr tests/test_growth.py tests/test_landing.py
 ```
 
-Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load with triggers, evaluation, playbook and exclusions; buyer signal chips rank and reorder profiles with **Best fit** badges and clear correctly; the evaluation runbook loads its seven-step core, adds tailored steps in signal order and resets when signals clear; the evidence pack shows all nine claims, filters to one or five claims by selected signals, exposes copyable verification commands and resets; the trust panel renders three data-flow nodes and nine boundary facts; the contact draft carries the best-fit profile, selected labels and version; the best-fit and per-card buyer brief dialogs render matched or unranked markdown with a Blob download; the procurement checklist expands all seven checks; the illustrative measures and adoption milestones compute; span-derived contract-start growth works yearly and quarterly; a custom series recomputes; reset restores the scenario; and the view is included in the 320–1920 px overflow gate.
+Browser coverage is in `scripts/ui_smoke.mjs`: profile cards load with triggers, evaluation, playbook and exclusions; buyer signal chips rank and reorder profiles with **Best fit** badges and clear correctly; the evaluation runbook loads its seven-step core, adds tailored steps in signal order and resets when signals clear; the evidence pack shows all nine claims, filters to one or five claims by selected signals, exposes copyable verification commands and resets; the trust panel renders three data-flow nodes and nine boundary facts; the contact draft carries the best-fit profile, selected labels and version; the best-fit and per-card buyer brief dialogs render matched or unranked markdown with a Blob download; the procurement checklist expands all seven checks; the illustrative measures and adoption milestones compute; the six-bucket time-to-parallel distribution and annual/quarterly start-cohort rows render; span-derived contract-start growth works yearly and quarterly; a custom series recomputes; reset restores the scenario; and the view is included in the 320–1920 px overflow gate.

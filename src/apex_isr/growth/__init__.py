@@ -33,6 +33,9 @@ from .metrics import (
     ContractStartSeries,
     ContractViolation,
     GrowthReport,
+    ParallelBucket,
+    ParallelCohort,
+    ParallelCohortReport,
     ParallelContractsReport,
     ParallelCustomer,
     ParallelMilestone,
@@ -41,6 +44,7 @@ from .metrics import (
     contract_start_growth,
     growth_rates,
     growth_report,
+    parallel_cohorts,
     time_to_parallel_contracts,
 )
 from .runbook import (
@@ -73,6 +77,9 @@ __all__ = [
     "GrowthReport",
     "ICPMatch",
     "ICPProfile",
+    "ParallelBucket",
+    "ParallelCohort",
+    "ParallelCohortReport",
     "ParallelContractsReport",
     "ParallelCustomer",
     "ParallelMilestone",
@@ -92,5 +99,6 @@ __all__ = [
     "growth_rates",
     "growth_report",
     "match_profiles",
+    "parallel_cohorts",
     "time_to_parallel_contracts",
 ]

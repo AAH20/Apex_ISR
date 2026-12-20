@@ -53,6 +53,7 @@ from .growth import (
     contract_start_growth,
     growth_report,
     match_profiles,
+    parallel_cohorts,
     time_to_parallel_contracts,
 )
 
@@ -156,8 +157,8 @@ def get_info() -> dict[str, Any]:
                 "evaluation briefs, procurement checklist, signal-tailored evaluation "
                 "runbook, signal-level evidence pack, trust and data-boundary facts and "
                 "buyer contact draft, and contract-growth metrics (time to parallel "
-                "contracts, adoption milestones, manual or span-derived period/compound "
-                "growth rates)"
+                "contracts with distribution buckets and first-contract cohorts, adoption "
+                "milestones, manual or span-derived period/compound growth rates)"
             ),
         ],
         "accuracy": {
@@ -340,6 +341,11 @@ def analyze_growth(
         if period is not None
         else None
     )
+    cohort_report = (
+        parallel_cohorts(parsed_spans, as_of=as_of_dt, period=period)
+        if period is not None
+        else None
+    )
     return {
         "as_of": as_of_dt.isoformat(),
         "parallel_contracts": {
@@ -356,6 +362,14 @@ def analyze_growth(
                     "share": _optional_float(milestone.share),
                 }
                 for milestone in parallel.milestones
+            ],
+            "distribution": [
+                {
+                    "label": bucket.label,
+                    "customers": bucket.customers,
+                    "share": _optional_float(bucket.share),
+                }
+                for bucket in parallel.distribution
             ],
             "entries": [
                 {
@@ -394,6 +408,22 @@ def analyze_growth(
             "latest_rate": _optional_float(start_series.growth.latest_rate),
             "compound_rate": _optional_float(start_series.growth.compound_rate),
             "annualised_rate": _optional_float(start_series.growth.annualised_rate),
+        },
+        "cohorts": None
+        if cohort_report is None
+        else {
+            "period": cohort_report.period,
+            "cohorts": [
+                {
+                    "period_start": cohort.period_start.isoformat(),
+                    "customers": cohort.customers,
+                    "contracts": cohort.contracts,
+                    "reached": cohort.reached,
+                    "share_reached": _optional_float(cohort.share_reached),
+                    "median_days": _optional_float(cohort.median_days),
+                }
+                for cohort in cohort_report.cohorts
+            ],
         },
     }
 

@@ -1,7 +1,7 @@
 services:
   api:
     build: .
-    image: apex-isr:0.19.0
+    image: apex-isr:0.20.0
     ports:
       - "8000:8000"
     environment:
