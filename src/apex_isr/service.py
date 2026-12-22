@@ -50,6 +50,7 @@ from .growth import (
     build_buyer_brief,
     build_evaluation_runbook,
     build_evidence_pack,
+    contract_start_composition,
     contract_start_growth,
     growth_report,
     match_profiles,
@@ -346,6 +347,11 @@ def analyze_growth(
         if period is not None
         else None
     )
+    composition = (
+        contract_start_composition(parsed_spans, as_of=as_of_dt, period=period)
+        if period is not None
+        else None
+    )
     return {
         "as_of": as_of_dt.isoformat(),
         "parallel_contracts": {
@@ -423,6 +429,27 @@ def analyze_growth(
                     "median_days": _optional_float(cohort.median_days),
                 }
                 for cohort in cohort_report.cohorts
+            ],
+        },
+        "start_composition": None
+        if composition is None
+        else {
+            "period": composition.period,
+            "new_starts": composition.new_starts,
+            "parallel_starts": composition.parallel_starts,
+            "reengaged_starts": composition.reengaged_starts,
+            "total_starts": composition.total_starts,
+            "parallel_share": _optional_float(composition.parallel_share),
+            "points": [
+                {
+                    "period_start": point.period_start.isoformat(),
+                    "new_starts": point.new_starts,
+                    "parallel_starts": point.parallel_starts,
+                    "reengaged_starts": point.reengaged_starts,
+                    "total_starts": point.total_starts,
+                    "parallel_share": _optional_float(point.parallel_share),
+                }
+                for point in composition.points
             ],
         },
     }

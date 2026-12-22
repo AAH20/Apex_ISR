@@ -57,7 +57,9 @@ GROWTH_MEASURES: tuple[GrowthMeasure, ...] = (
             "Period-over-period growth of a non-negative count series such as contracts "
             "started per period, active contracts or customers, plus the compound rate "
             "across the whole series. The workbench can derive contract starts per "
-            "calendar month, quarter or year directly from the same contract spans."
+            "calendar month, quarter or year directly from the same contract spans, and "
+            "classify each derived start as new, parallel expansion or re-engaged using "
+            "the same half-open overlap rule."
         ),
         formula=(
             "rate[t] = (count[t] - count[t-1]) / count[t-1]; "

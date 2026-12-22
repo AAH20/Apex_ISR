@@ -1076,6 +1076,22 @@
                 <p class="hint" id="growth-contract-note">Derived from the same contract spans and separate from the manual period-count series above: each contract counts in the calendar period containing its start, and quiet periods count as zero starts. A zero prior period is shown as undefined.</p>
               </div>
             </section>
+            <section class="panel panel--inset" aria-labelledby="growth-comp-title">
+              <header class="panel-head">
+                <h3 class="panel-title" id="growth-comp-title">Contract-start composition</h3>
+                <span class="panel-sub" id="growth-comp-sub">–</span>
+              </header>
+              <div class="panel-body">
+                <div class="table-wrap">
+                  <table class="data" aria-label="Contract-start composition by period">
+                    <thead><tr><th scope="col">Period</th><th scope="col" class="num">New</th><th scope="col" class="num">Parallel expansion</th><th scope="col" class="num">Re-engaged</th><th scope="col" class="num">Total</th><th scope="col" class="num">Parallel share</th></tr></thead>
+                    <tbody id="growth-comp-rows"></tbody>
+                  </table>
+                </div>
+                <p class="empty" id="growth-composition-empty" hidden></p>
+                <p class="hint" id="growth-comp-note">Each start is classified against the customer's latest active end: first contract = new; strictly before active end = parallel expansion; at or after end = re-engaged. Quiet periods stay with zero starts and a null share.</p>
+              </div>
+            </section>
             <section class="panel panel--inset" aria-labelledby="growth-cohort-title">
               <header class="panel-head">
                 <h3 class="panel-title" id="growth-cohort-title">Time to parallel by start cohort</h3>

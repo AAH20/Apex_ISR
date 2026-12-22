@@ -695,6 +695,13 @@ try {
     await evaluate("document.getElementById('growth-cohort-sub').textContent")
   );
   check(
+    'contract-start composition separates new, parallel and re-engaged starts',
+    await evaluate(
+      "document.querySelectorAll('#growth-comp-rows tr').length === 2 && document.getElementById('growth-comp-sub').textContent.includes('2 annual periods · 3 parallel / 8 starts (37.5%)') && document.getElementById('growth-comp-rows').textContent.includes('2025') && document.getElementById('growth-comp-rows').textContent.includes('2026') && document.getElementById('growth-comp-rows').textContent.includes('50.0%')"
+    ),
+    await evaluate("document.getElementById('growth-comp-sub').textContent")
+  );
+  check(
     'buyer signals render as chips before selection',
     await evaluate(
       "document.querySelectorAll('#buyer-signals .signal-chip').length === 6 && document.getElementById('fit-summary').textContent.includes('Select one or more buyer signals') && document.querySelectorAll('#icp-grid .icp-match-badge:not([hidden])').length === 0"
@@ -924,6 +931,14 @@ try {
     await evaluate("document.getElementById('growth-contract-sub').textContent")
   );
   await waitFor("document.querySelectorAll('#growth-cohort-rows tr').length === 3", 'quarterly cohort rows', 10000);
+  await waitFor("document.querySelectorAll('#growth-comp-rows tr').length === 5", 'quarterly composition rows', 10000);
+  check(
+    'quarterly composition reports boundary gap as re-engaged',
+    await evaluate(
+      "document.querySelectorAll('#growth-comp-rows tr').length === 5 && document.getElementById('growth-comp-sub').textContent.includes('5 quarterly periods · 3 parallel / 8 starts (37.5%)') && document.getElementById('growth-comp-rows').textContent.includes('2026 Q2') && document.getElementById('growth-comp-rows').textContent.includes('2026 Q3') && document.getElementById('growth-comp-rows').textContent.includes('0.0%') && document.getElementById('growth-comp-rows').textContent.includes('50.0%')"
+    ),
+    await evaluate("document.getElementById('growth-comp-sub').textContent")
+  );
   check(
     'quarterly cohorts separate early and late first-contract groups',
     await evaluate(
@@ -960,6 +975,9 @@ try {
   await evaluate("(() => { const el = document.getElementById('growth-dist-title'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 78); return true; })()");
   await sleep(180);
   await shot('07d2-growth-dist-1440');
+  await evaluate("(() => { const el = document.getElementById('growth-comp-title'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 78); return true; })()");
+  await sleep(180);
+  await shot('07d4-growth-composition-1440');
   await evaluate("(() => { const el = document.getElementById('growth-cohort-title'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 78); return true; })()");
   await sleep(180);
   await shot('07d3-growth-cohorts-1440');

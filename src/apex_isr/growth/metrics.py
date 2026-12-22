@@ -100,6 +100,31 @@ class ParallelCohortReport:
 
 
 @dataclass(frozen=True)
+class StartCompositionPoint:
+    """Contract starts in one period classified by customer state."""
+
+    period_start: datetime
+    new_starts: int
+    parallel_starts: int
+    reengaged_starts: int
+    total_starts: int
+    parallel_share: Decimal | None
+
+
+@dataclass(frozen=True)
+class StartCompositionReport:
+    """Contract-start composition over all periods and in total."""
+
+    period: str
+    points: tuple[StartCompositionPoint, ...]
+    new_starts: int
+    parallel_starts: int
+    reengaged_starts: int
+    total_starts: int
+    parallel_share: Decimal | None
+
+
+@dataclass(frozen=True)
 class GrowthReport:
     """Period rates plus compound and annualised summaries for a count series."""
 
@@ -332,6 +357,75 @@ def parallel_cohorts(
             )
         )
     return ParallelCohortReport(period=period, cohorts=tuple(cohorts))
+
+
+def contract_start_composition(
+    spans: Iterable[ContractSpan], *, as_of: datetime, period: str = "quarter"
+) -> StartCompositionReport:
+    """Classify each contract start as new, parallel expansion or re-engaged.
+
+    A customer's first contract is ``new``. A later contract starting strictly
+    before the latest active end is ``parallel`` (the same half-open overlap
+    rule as time-to-parallel). Any later contract starting at or after that
+    end is ``reengaged``. Quiet periods stay in the series with zero starts
+    and a null parallel share.
+    """
+    if period not in _PERIODS_PER_YEAR:
+        raise ContractViolation("period must be 'month', 'quarter' or 'year'")
+    contracts = list(spans)
+    series = contract_start_growth(contracts, as_of=as_of, period=period)
+    buckets: dict[datetime, list[int]] = {
+        point.period_start: [0, 0, 0] for point in series.points
+    }
+    grouped: dict[str, list[ContractSpan]] = {}
+    for span in contracts:
+        grouped.setdefault(span.customer_id, []).append(span)
+    for customer_id in sorted(grouped):
+        ordered = sorted(
+            grouped[customer_id], key=lambda item: (item.started_at, item.contract_id)
+        )
+        latest_end: datetime | None = None
+        for index, span in enumerate(ordered):
+            if index == 0:
+                kind = 0
+            elif latest_end is not None and span.started_at < latest_end:
+                kind = 1
+            else:
+                kind = 2
+            buckets[_floor_period(span.started_at, period)][kind] += 1
+            span_end = span.ended_at if span.ended_at is not None else as_of
+            latest_end = (
+                span_end if latest_end is None else max(latest_end, span_end)
+            )
+    points: list[StartCompositionPoint] = []
+    for point in series.points:
+        new, parallel, reengaged = buckets[point.period_start]
+        total = new + parallel + reengaged
+        points.append(
+            StartCompositionPoint(
+                period_start=point.period_start,
+                new_starts=new,
+                parallel_starts=parallel,
+                reengaged_starts=reengaged,
+                total_starts=total,
+                parallel_share=Decimal(parallel) / Decimal(total) if total else None,
+            )
+        )
+    new_total = sum(point.new_starts for point in points)
+    parallel_total = sum(point.parallel_starts for point in points)
+    reengaged_total = sum(point.reengaged_starts for point in points)
+    total_starts = sum(point.total_starts for point in points)
+    return StartCompositionReport(
+        period=period,
+        points=tuple(points),
+        new_starts=new_total,
+        parallel_starts=parallel_total,
+        reengaged_starts=reengaged_total,
+        total_starts=total_starts,
+        parallel_share=(
+            Decimal(parallel_total) / Decimal(total_starts) if total_starts else None
+        ),
+    )
 
 
 def contract_start_growth(

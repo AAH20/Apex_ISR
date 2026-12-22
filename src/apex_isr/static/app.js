@@ -3165,6 +3165,46 @@ function renderParallelDistribution(parallel) {
     .join('');
 }
 
+function renderStartComposition(composition) {
+  const rows = q('growth-comp-rows');
+  const empty = q('growth-composition-empty');
+  const sub = q('growth-comp-sub');
+  if (!rows || !empty || !sub) return;
+  if (!composition || !Array.isArray(composition.points) || composition.points.length === 0) {
+    rows.innerHTML = '';
+    empty.hidden = false;
+    empty.textContent = 'No contract-start composition yet. Add at least one contract span with a derivation period.';
+    sub.textContent = 'no periods';
+    return;
+  }
+  empty.hidden = true;
+  const period = composition.period;
+  const points = composition.points;
+  const periodWord = period === 'year' ? 'annual' : period === 'quarter' ? 'quarterly' : 'monthly';
+  const share =
+    composition.parallel_share === null || composition.parallel_share === undefined
+      ? '–'
+      : `${(Number(composition.parallel_share) * 100).toFixed(1)}%`;
+  sub.textContent = `${points.length} ${periodWord} period${points.length === 1 ? '' : 's'} · ${composition.parallel_starts} parallel / ${composition.total_starts} starts (${share})`;
+  // Period labels and counts come from analyst-supplied spans; every value is escaped.
+  rows.innerHTML = points
+    .map((point) => {
+      const pointShare =
+        point.parallel_share === null || point.parallel_share === undefined
+          ? '–'
+          : `${(Number(point.parallel_share) * 100).toFixed(1)}%`;
+      return (
+        `<tr><td>${escapeHtml(formatPeriodLabel(point.period_start, period))}</td>` +
+        `<td class="num">${escapeHtml(point.new_starts)}</td>` +
+        `<td class="num">${escapeHtml(point.parallel_starts)}</td>` +
+        `<td class="num">${escapeHtml(point.reengaged_starts)}</td>` +
+        `<td class="num">${escapeHtml(point.total_starts)}</td>` +
+        `<td class="num">${escapeHtml(pointShare)}</td></tr>`
+      );
+    })
+    .join('');
+}
+
 function renderParallelCohorts(cohorts) {
   const rows = q('growth-cohort-rows');
   const empty = q('growth-cohorts-empty');
@@ -3292,6 +3332,7 @@ function renderGrowthResult(result) {
   renderContractGrowth(result.contract_growth);
   renderParallelCurve(parallel);
   renderParallelDistribution(parallel);
+  renderStartComposition(result.start_composition);
   renderParallelCohorts(result.cohorts);
 }
 
