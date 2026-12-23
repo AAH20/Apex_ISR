@@ -159,7 +159,8 @@ def get_info() -> dict[str, Any]:
                 "runbook, signal-level evidence pack, trust and data-boundary facts and "
                 "buyer contact draft, and contract-growth metrics (time to parallel "
                 "contracts with distribution buckets and first-contract cohorts, adoption "
-                "milestones, manual or span-derived period/compound growth rates)"
+                "milestones, manual or span-derived period/compound growth rates, "
+                "start composition and an additive start-growth bridge)"
             ),
         ],
         "accuracy": {
@@ -451,6 +452,21 @@ def analyze_growth(
                 }
                 for point in composition.points
             ],
+            "bridge": None
+            if composition.bridge is None
+            else {
+                "first_period_start": composition.bridge.first_period_start.isoformat(),
+                "last_period_start": composition.bridge.last_period_start.isoformat(),
+                "first_total_starts": composition.bridge.first_total_starts,
+                "last_total_starts": composition.bridge.last_total_starts,
+                "delta_starts": composition.bridge.delta_starts,
+                "new_delta": composition.bridge.new_delta,
+                "parallel_delta": composition.bridge.parallel_delta,
+                "reengaged_delta": composition.bridge.reengaged_delta,
+                "parallel_share_change": _optional_float(
+                    composition.bridge.parallel_share_change
+                ),
+            },
         },
     }
 

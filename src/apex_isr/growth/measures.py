@@ -59,7 +59,9 @@ GROWTH_MEASURES: tuple[GrowthMeasure, ...] = (
             "across the whole series. The workbench can derive contract starts per "
             "calendar month, quarter or year directly from the same contract spans, and "
             "classify each derived start as new, parallel expansion or re-engaged using "
-            "the same half-open overlap rule."
+            "the same half-open overlap rule. A bridge decomposes the change between "
+            "the first and last derived period into additive deltas for the three "
+            "start classes and a parallel-share change in percentage points."
         ),
         formula=(
             "rate[t] = (count[t] - count[t-1]) / count[t-1]; "

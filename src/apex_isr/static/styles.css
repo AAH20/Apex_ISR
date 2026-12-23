@@ -2901,6 +2901,73 @@ dialog.shortcuts.buyer-brief {
   background: var(--muted);
 }
 
+.bridge-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.bridge-row {
+  display: grid;
+  grid-template-columns: 156px minmax(0, 1fr) 64px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--mono);
+  font-size: 11.5px;
+}
+
+.bridge-row:last-child {
+  border-bottom: 0;
+}
+
+.bridge-label {
+  color: var(--text-2);
+  white-space: nowrap;
+}
+
+.bridge-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+
+.bridge-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.bridge-row.is-negative .bridge-fill {
+  background: var(--danger);
+}
+
+.bridge-row.is-zero .bridge-fill {
+  background: var(--muted);
+}
+
+.bridge-value {
+  text-align: right;
+  color: var(--muted);
+}
+
+.bridge-row.is-positive .bridge-value {
+  color: var(--accent);
+}
+
+.bridge-row.is-negative .bridge-value {
+  color: var(--danger);
+}
+
+.bridge-note {
+  margin: 10px 0 6px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+
 .icp-card {
   display: flex;
   flex-direction: column;
@@ -3256,6 +3323,11 @@ dialog.shortcuts.buyer-brief {
 
   .dist-row {
     grid-template-columns: 92px minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+
+  .bridge-row {
+    grid-template-columns: 118px minmax(0, 1fr) auto;
     gap: 6px;
   }
 

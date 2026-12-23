@@ -112,6 +112,21 @@ class StartCompositionPoint:
 
 
 @dataclass(frozen=True)
+class StartGrowthBridge:
+    """Additive decomposition of the change between first and last periods."""
+
+    first_period_start: datetime
+    last_period_start: datetime
+    first_total_starts: int
+    last_total_starts: int
+    delta_starts: int
+    new_delta: int
+    parallel_delta: int
+    reengaged_delta: int
+    parallel_share_change: Decimal | None
+
+
+@dataclass(frozen=True)
 class StartCompositionReport:
     """Contract-start composition over all periods and in total."""
 
@@ -122,6 +137,7 @@ class StartCompositionReport:
     reengaged_starts: int
     total_starts: int
     parallel_share: Decimal | None
+    bridge: StartGrowthBridge | None = None
 
 
 @dataclass(frozen=True)
@@ -415,6 +431,25 @@ def contract_start_composition(
     parallel_total = sum(point.parallel_starts for point in points)
     reengaged_total = sum(point.reengaged_starts for point in points)
     total_starts = sum(point.total_starts for point in points)
+    bridge: StartGrowthBridge | None = None
+    if len(points) >= 2:
+        first = points[0]
+        last = points[-1]
+        bridge = StartGrowthBridge(
+            first_period_start=first.period_start,
+            last_period_start=last.period_start,
+            first_total_starts=first.total_starts,
+            last_total_starts=last.total_starts,
+            delta_starts=last.total_starts - first.total_starts,
+            new_delta=last.new_starts - first.new_starts,
+            parallel_delta=last.parallel_starts - first.parallel_starts,
+            reengaged_delta=last.reengaged_starts - first.reengaged_starts,
+            parallel_share_change=(
+                last.parallel_share - first.parallel_share
+                if first.parallel_share is not None and last.parallel_share is not None
+                else None
+            ),
+        )
     return StartCompositionReport(
         period=period,
         points=tuple(points),
@@ -425,6 +460,7 @@ def contract_start_composition(
         parallel_share=(
             Decimal(parallel_total) / Decimal(total_starts) if total_starts else None
         ),
+        bridge=bridge,
     )
 
 

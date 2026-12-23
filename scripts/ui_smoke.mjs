@@ -702,6 +702,13 @@ try {
     await evaluate("document.getElementById('growth-comp-sub').textContent")
   );
   check(
+    'start growth bridge decomposes annual change into new, parallel and re-engaged',
+    await evaluate(
+      "document.querySelectorAll('#growth-bridge-list .bridge-row').length === 3 && document.getElementById('growth-bridge-sub').textContent.includes('2025 → 2026 · +4 starts') && document.getElementById('growth-bridge-list').textContent.includes('New customers') && document.getElementById('growth-bridge-list').textContent.includes('Parallel expansion') && document.getElementById('growth-bridge-list').textContent.includes('+3') && document.getElementById('growth-bridge-list').textContent.includes('+1') && document.getElementById('growth-bridge-note').textContent.includes('Parallel share 0.0% → 50.0% (+50.0 pp)')"
+    ),
+    await evaluate("document.getElementById('growth-bridge-note').textContent")
+  );
+  check(
     'buyer signals render as chips before selection',
     await evaluate(
       "document.querySelectorAll('#buyer-signals .signal-chip').length === 6 && document.getElementById('fit-summary').textContent.includes('Select one or more buyer signals') && document.querySelectorAll('#icp-grid .icp-match-badge:not([hidden])').length === 0"
@@ -940,6 +947,13 @@ try {
     await evaluate("document.getElementById('growth-comp-sub').textContent")
   );
   check(
+    'quarterly bridge shows a negative start change and null share endpoint',
+    await evaluate(
+      "document.getElementById('growth-bridge-sub').textContent.includes('2025 Q4 → 2026 Q4 · -2 starts') && document.getElementById('growth-bridge-list').textContent.includes('-2') && document.getElementById('growth-bridge-note').textContent.includes('Parallel share 0.0% → –') && !document.getElementById('growth-bridge-note').textContent.includes('pp')"
+    ),
+    await evaluate("document.getElementById('growth-bridge-note').textContent")
+  );
+  check(
     'quarterly cohorts separate early and late first-contract groups',
     await evaluate(
       "document.querySelectorAll('#growth-cohort-rows tr').length === 3 && document.getElementById('growth-cohort-sub').textContent.includes('3 quarterly cohorts') && document.getElementById('growth-cohort-rows').textContent.includes('2025 Q4') && document.getElementById('growth-cohort-rows').textContent.includes('2026 Q1') && document.getElementById('growth-cohort-rows').textContent.includes('2026 Q3') && document.getElementById('growth-cohort-rows').textContent.includes('2 (100.0%)') && document.getElementById('growth-cohort-rows').textContent.includes('0 (0.0%)')"
@@ -978,6 +992,9 @@ try {
   await evaluate("(() => { const el = document.getElementById('growth-comp-title'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 78); return true; })()");
   await sleep(180);
   await shot('07d4-growth-composition-1440');
+  await evaluate("(() => { const el = document.getElementById('growth-bridge-title'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 78); return true; })()");
+  await sleep(180);
+  await shot('07d5-growth-bridge-1440');
   await evaluate("(() => { const el = document.getElementById('growth-cohort-title'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 78); return true; })()");
   await sleep(180);
   await shot('07d3-growth-cohorts-1440');

@@ -3205,6 +3205,66 @@ function renderStartComposition(composition) {
     .join('');
 }
 
+function renderStartBridge(composition) {
+  const list = q('growth-bridge-list');
+  const empty = q('growth-bridge-empty');
+  const sub = q('growth-bridge-sub');
+  const note = q('growth-bridge-note');
+  if (!list || !empty || !sub || !note) return;
+  const bridge = composition && composition.bridge;
+  if (!bridge || !Array.isArray(composition.points) || composition.points.length < 2) {
+    list.innerHTML = '';
+    empty.hidden = false;
+    empty.textContent = 'The bridge needs at least two periods in the derived start series.';
+    sub.textContent = 'single period';
+    note.textContent = '';
+    return;
+  }
+  empty.hidden = true;
+  const period = composition.period;
+  const signed = (value) => (value === 0 ? '0' : value > 0 ? `+${value}` : `${value}`);
+  const firstLabel = formatPeriodLabel(bridge.first_period_start, period);
+  const lastLabel = formatPeriodLabel(bridge.last_period_start, period);
+  sub.textContent = `${firstLabel} → ${lastLabel} · ${signed(bridge.delta_starts)} starts`;
+  const rows = [
+    { label: 'Δ New customers', value: bridge.new_delta },
+    { label: 'Δ Parallel expansion', value: bridge.parallel_delta },
+    { label: 'Δ Re-engaged', value: bridge.reengaged_delta },
+  ];
+  const maxAbs = Math.max(1, Math.abs(bridge.delta_starts), ...rows.map((row) => Math.abs(row.value)));
+  // Bridge values are integer deltas derived from the composition series; every label is escaped.
+  list.innerHTML = rows
+    .map((row) => {
+      const cls = row.value === 0 ? 'is-zero' : row.value > 0 ? 'is-positive' : 'is-negative';
+      const width = (Math.abs(row.value) / maxAbs) * 100;
+      return (
+        `<div class="bridge-row ${cls}"><span class="bridge-label">${escapeHtml(row.label)}</span>` +
+        `<span class="bridge-track" aria-hidden="true"><span class="bridge-fill" style="width: ${width}%"></span></span>` +
+        `<span class="bridge-value">${escapeHtml(signed(row.value))}</span></div>`
+      );
+    })
+    .join('');
+  const firstShare =
+    composition.points[0].parallel_share === null || composition.points[0].parallel_share === undefined
+      ? '–'
+      : `${(Number(composition.points[0].parallel_share) * 100).toFixed(1)}%`;
+  const lastShare =
+    composition.points[composition.points.length - 1].parallel_share === null ||
+    composition.points[composition.points.length - 1].parallel_share === undefined
+      ? '–'
+      : `${(Number(composition.points[composition.points.length - 1].parallel_share) * 100).toFixed(1)}%`;
+  let shareChange = '';
+  if (
+    bridge.parallel_share_change !== null &&
+    bridge.parallel_share_change !== undefined
+  ) {
+    const points = Number(bridge.parallel_share_change) * 100;
+    const prefix = points > 0 ? '+' : '';
+    shareChange = ` (${prefix}${points.toFixed(1)} pp)`;
+  }
+  note.textContent = `Parallel share ${firstShare} → ${lastShare}${shareChange}`;
+}
+
 function renderParallelCohorts(cohorts) {
   const rows = q('growth-cohort-rows');
   const empty = q('growth-cohorts-empty');
@@ -3333,6 +3393,7 @@ function renderGrowthResult(result) {
   renderParallelCurve(parallel);
   renderParallelDistribution(parallel);
   renderStartComposition(result.start_composition);
+  renderStartBridge(result.start_composition);
   renderParallelCohorts(result.cohorts);
 }
 
