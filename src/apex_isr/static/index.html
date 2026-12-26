@@ -1120,6 +1120,22 @@
                 <p class="hint" id="growth-cohort-note">Customers grouped by the calendar period of their first contract. Share is reached / customers in that cohort; median uses reached customers only. Younger cohorts stay in the denominator.</p>
               </div>
             </section>
+            <section class="panel panel--inset" aria-labelledby="growth-cohort-milestones-title">
+              <header class="panel-head">
+                <h3 class="panel-title" id="growth-cohort-milestones-title">Cohort adoption milestones</h3>
+                <span class="panel-sub" id="growth-cohort-milestones-sub">–</span>
+              </header>
+              <div class="panel-body">
+                <div class="table-wrap">
+                  <table class="data" aria-label="Time-to-parallel adoption milestones by first-contract cohort">
+                    <thead><tr><th scope="col">Cohort</th><th scope="col" class="num">≤30 d</th><th scope="col" class="num">≤60 d</th><th scope="col" class="num">≤90 d</th><th scope="col" class="num">≤180 d</th><th scope="col" class="num">≤365 d</th></tr></thead>
+                    <tbody id="growth-cohort-milestone-rows"></tbody>
+                  </table>
+                </div>
+                <p class="empty" id="growth-cohort-milestones-empty" hidden></p>
+                <p class="hint" id="growth-cohort-milestones-note">Cohort milestone share = customers in that cohort reaching a parallel contract within the day threshold / all customers in that cohort. Unreached customers stay in the denominator; cells show reached/customers and share.</p>
+              </div>
+            </section>
           </div>
         </div>
       </section>

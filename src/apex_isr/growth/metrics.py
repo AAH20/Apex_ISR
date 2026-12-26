@@ -89,6 +89,7 @@ class ParallelCohort:
     reached: int
     share_reached: Decimal
     median_days: Decimal | None
+    milestones: tuple[ParallelMilestone, ...]
 
 
 @dataclass(frozen=True)
@@ -362,6 +363,17 @@ def parallel_cohorts(
         )
         customers = len(entries)
         reached = len(reached_days)
+        cohort_milestones = tuple(
+            ParallelMilestone(
+                days=days,
+                customers=sum(1 for value in reached_days if value <= Decimal(days)),
+                share=(
+                    Decimal(sum(1 for value in reached_days if value <= Decimal(days)))
+                    / Decimal(customers)
+                ),
+            )
+            for days in _PARALLEL_MILESTONES
+        )
         cohorts.append(
             ParallelCohort(
                 period_start=period_start,
@@ -370,6 +382,7 @@ def parallel_cohorts(
                 reached=reached,
                 share_reached=Decimal(reached) / Decimal(customers),
                 median_days=_median(reached_days),
+                milestones=cohort_milestones,
             )
         )
     return ParallelCohortReport(period=period, cohorts=tuple(cohorts))

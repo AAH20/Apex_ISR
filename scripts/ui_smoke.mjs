@@ -695,6 +695,13 @@ try {
     await evaluate("document.getElementById('growth-cohort-sub').textContent")
   );
   check(
+    'cohort adoption milestones use each cohort as its denominator',
+    await evaluate(
+      "document.querySelectorAll('#growth-cohort-milestone-rows tr').length === 2 && document.querySelectorAll('#growth-cohort-milestone-rows td').length === 12 && document.getElementById('growth-cohort-milestones-sub').textContent.includes('2 annual cohorts · 30/60/90/180/365-day shares') && document.getElementById('growth-cohort-milestone-rows').textContent.includes('0/2 · 0.0%') && document.getElementById('growth-cohort-milestone-rows').textContent.includes('1/2 · 50.0%') && document.getElementById('growth-cohort-milestone-rows').textContent.includes('2/2 · 100.0%')"
+    ),
+    await evaluate("document.getElementById('growth-cohort-milestones-sub').textContent")
+  );
+  check(
     'contract-start composition separates new, parallel and re-engaged starts',
     await evaluate(
       "document.querySelectorAll('#growth-comp-rows tr').length === 2 && document.getElementById('growth-comp-sub').textContent.includes('2 annual periods · 3 parallel / 8 starts (37.5%)') && document.getElementById('growth-comp-rows').textContent.includes('2025') && document.getElementById('growth-comp-rows').textContent.includes('2026') && document.getElementById('growth-comp-rows').textContent.includes('50.0%')"
@@ -938,7 +945,15 @@ try {
     await evaluate("document.getElementById('growth-contract-sub').textContent")
   );
   await waitFor("document.querySelectorAll('#growth-cohort-rows tr').length === 3", 'quarterly cohort rows', 10000);
+  await waitFor("document.querySelectorAll('#growth-cohort-milestone-rows tr').length === 3", 'quarterly cohort milestone rows', 10000);
   await waitFor("document.querySelectorAll('#growth-comp-rows tr').length === 5", 'quarterly composition rows', 10000);
+  check(
+    'quarterly cohort milestones keep unreached customers in the denominator',
+    await evaluate(
+      "document.querySelectorAll('#growth-cohort-milestone-rows tr').length === 3 && document.getElementById('growth-cohort-milestones-sub').textContent.includes('3 quarterly cohorts · 30/60/90/180/365-day shares') && document.getElementById('growth-cohort-milestone-rows').textContent.includes('0/1 · 0.0%') && document.getElementById('growth-cohort-milestone-rows').textContent.includes('1/1 · 100.0%')"
+    ),
+    await evaluate("document.getElementById('growth-cohort-milestones-sub').textContent")
+  );
   check(
     'quarterly composition reports boundary gap as re-engaged',
     await evaluate(
@@ -998,6 +1013,9 @@ try {
   await evaluate("(() => { const el = document.getElementById('growth-cohort-title'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 78); return true; })()");
   await sleep(180);
   await shot('07d3-growth-cohorts-1440');
+  await evaluate("(() => { const el = document.getElementById('growth-cohort-milestones-title'); window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 78); return true; })()");
+  await sleep(180);
+  await shot('07d6-cohort-milestones-1440');
   await evaluate("window.scrollTo(0, 0); true");
 
 

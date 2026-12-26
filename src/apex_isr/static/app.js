@@ -3304,6 +3304,46 @@ function renderParallelCohorts(cohorts) {
     .join('');
 }
 
+function renderCohortMilestones(cohorts) {
+  const rows = q('growth-cohort-milestone-rows');
+  const empty = q('growth-cohort-milestones-empty');
+  const sub = q('growth-cohort-milestones-sub');
+  if (!rows || !empty || !sub) return;
+  if (!cohorts || !Array.isArray(cohorts.cohorts) || cohorts.cohorts.length === 0) {
+    rows.innerHTML = '';
+    empty.hidden = false;
+    empty.textContent = 'No first-contract cohorts yet. Add at least one contract span with a derivation period.';
+    sub.textContent = 'no cohorts';
+    return;
+  }
+  empty.hidden = true;
+  const period = cohorts.period;
+  const list = cohorts.cohorts;
+  const periodWord = period === 'year' ? 'annual' : period === 'quarter' ? 'quarterly' : 'monthly';
+  sub.textContent = `${list.length} ${periodWord} cohort${list.length === 1 ? '' : 's'} · 30/60/90/180/365-day shares`;
+  // Cohort milestone cells are derived from analyst-supplied spans; every value is escaped.
+  rows.innerHTML = list
+    .map((cohort) => {
+      const cells = (cohort.milestones || [])
+        .map((milestone) => {
+          const share =
+            milestone.share === null || milestone.share === undefined ? null : Number(milestone.share);
+          let cls = 'is-zero';
+          if (share !== null && share > 0) {
+            if (share >= 0.999) cls = 'is-high';
+            else if (share <= 0.5) cls = 'is-low';
+            else cls = 'is-mid';
+          }
+          const label =
+            share === null ? '–' : `${milestone.customers}/${cohort.customers} · ${(share * 100).toFixed(1)}%`;
+          return `<td class="num milestone-cell ${cls}">${escapeHtml(label)}</td>`;
+        })
+        .join('');
+      return `<tr><td>${escapeHtml(formatPeriodLabel(cohort.period_start, period))}</td>${cells}</tr>`;
+    })
+    .join('');
+}
+
 function renderGrowthResult(result) {
   const parallel = result.parallel_contracts || {};
   const growth = result.growth || {};
@@ -3395,6 +3435,7 @@ function renderGrowthResult(result) {
   renderStartComposition(result.start_composition);
   renderStartBridge(result.start_composition);
   renderParallelCohorts(result.cohorts);
+  renderCohortMilestones(result.cohorts);
 }
 
 function resetGrowthForm(run = true) {

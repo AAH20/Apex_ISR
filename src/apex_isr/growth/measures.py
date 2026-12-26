@@ -61,7 +61,9 @@ GROWTH_MEASURES: tuple[GrowthMeasure, ...] = (
             "classify each derived start as new, parallel expansion or re-engaged using "
             "the same half-open overlap rule. A bridge decomposes the change between "
             "the first and last derived period into additive deltas for the three "
-            "start classes and a parallel-share change in percentage points."
+            "start classes and a parallel-share change in percentage points. Each "
+            "first-contract cohort also carries cumulative 30/60/90/180/365-day "
+            "adoption milestones using the cohort as the denominator."
         ),
         formula=(
             "rate[t] = (count[t] - count[t-1]) / count[t-1]; "

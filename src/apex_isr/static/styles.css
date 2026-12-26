@@ -2968,6 +2968,28 @@ dialog.shortcuts.buyer-brief {
   color: var(--text-2);
 }
 
+.milestone-cell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.milestone-cell.is-zero {
+  color: var(--muted);
+}
+
+.milestone-cell.is-low {
+  background: rgba(92, 200, 255, 0.08);
+}
+
+.milestone-cell.is-mid {
+  background: rgba(92, 200, 255, 0.16);
+}
+
+.milestone-cell.is-high {
+  background: rgba(92, 200, 255, 0.26);
+  color: var(--text);
+}
+
 .icp-card {
   display: flex;
   flex-direction: column;

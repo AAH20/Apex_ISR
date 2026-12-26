@@ -159,8 +159,9 @@ def get_info() -> dict[str, Any]:
                 "runbook, signal-level evidence pack, trust and data-boundary facts and "
                 "buyer contact draft, and contract-growth metrics (time to parallel "
                 "contracts with distribution buckets and first-contract cohorts, adoption "
-                "milestones, manual or span-derived period/compound growth rates, "
-                "start composition and an additive start-growth bridge)"
+                "milestones including per-cohort thresholds, manual or span-derived "
+                "period/compound growth rates, start composition and an additive "
+                "start-growth bridge)"
             ),
         ],
         "accuracy": {
@@ -428,6 +429,14 @@ def analyze_growth(
                     "reached": cohort.reached,
                     "share_reached": _optional_float(cohort.share_reached),
                     "median_days": _optional_float(cohort.median_days),
+                    "milestones": [
+                        {
+                            "days": milestone.days,
+                            "customers": milestone.customers,
+                            "share": _optional_float(milestone.share),
+                        }
+                        for milestone in cohort.milestones
+                    ],
                 }
                 for cohort in cohort_report.cohorts
             ],
